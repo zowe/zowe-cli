@@ -275,5 +275,110 @@ describe("Upload file-to-uss handler", () => {
             expect(apiMessage).toMatchSnapshot();
             expect(logMessage).toMatchSnapshot();
         });
+
+        it("should handle skipped file gracefully without error when apiResponse is undefined", async () => {
+            const handlerReq = require("../../../../../src/zosfiles/upload/ftu/FileToUSS.handler");
+            const handler = new handlerReq.default();
+            const inputfile = "ignored-file.json";
+            const USSFileName = "/u/test/ignored-file.json";
+
+            let error;
+            let fakeSession = null;
+
+            Upload.uploadFile = jest.fn(async (session, _file, _name, _options = {}) => {
+                fakeSession = session;
+                return {
+                    success: true,
+                    commandResponse: "USS file ignored-file.json skipped."
+                };
+            });
+
+            const consoleLogMock = jest.fn();
+
+            let response;
+            try {
+                response = await handler.processWithSession({
+                    arguments: {
+                        $0: "fake",
+                        _: ["fake"],
+                        inputfile,
+                        USSFileName,
+                        ...UNIT_TEST_ZOSMF_PROF_OPTS
+                    },
+                    response: {
+                        data: {
+                            setMessage: jest.fn(),
+                            setObj: jest.fn()
+                        },
+                        console: {
+                            log: consoleLogMock
+                        },
+                        progress: {
+                            startBar: jest.fn(),
+                            endBar: jest.fn()
+                        }
+                    }
+                } as any, fakeSession);
+            } catch (e) {
+                error = e;
+            }
+
+            expect(error).toBeUndefined();
+            expect(response).toBeDefined();
+            expect(response.success).toBe(true);
+            expect(response.commandResponse).toBe("USS file ignored-file.json skipped.");
+            expect(consoleLogMock).not.toHaveBeenCalled();
+        });
+
+        it("should handle undefined response gracefully from uploadFile", async () => {
+            const handlerReq = require("../../../../../src/zosfiles/upload/ftu/FileToUSS.handler");
+            const handler = new handlerReq.default();
+            const inputfile = "test-file";
+            const USSFileName = "/u/test/test-file";
+
+            let error;
+            let fakeSession = null;
+
+            Upload.uploadFile = jest.fn(async (session, _file, _name, _options = {}) => {
+                fakeSession = session;
+                return undefined as any;
+            });
+
+            const consoleLogMock = jest.fn();
+
+            let response;
+            try {
+                response = await handler.processWithSession({
+                    arguments: {
+                        $0: "fake",
+                        _: ["fake"],
+                        inputfile,
+                        USSFileName,
+                        ...UNIT_TEST_ZOSMF_PROF_OPTS
+                    },
+                    response: {
+                        data: {
+                            setMessage: jest.fn(),
+                            setObj: jest.fn()
+                        },
+                        console: {
+                            log: consoleLogMock
+                        },
+                        progress: {
+                            startBar: jest.fn(),
+                            endBar: jest.fn()
+                        }
+                    }
+                } as any, fakeSession);
+            } catch (e) {
+                error = e;
+            }
+
+            expect(error).toBeUndefined();
+            expect(response).toBeDefined();
+            expect(response.success).toBe(true);
+            expect(response.commandResponse).toBe("");
+            expect(consoleLogMock).not.toHaveBeenCalled();
+        });
     });
 });
