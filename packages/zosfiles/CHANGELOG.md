@@ -2,6 +2,10 @@
 
 All notable changes to the Zowe z/OS files SDK package will be documented in this file.
 
+## Recent Changes
+
+- BugFix: Fixed `Download.ussFile` leaving behind an empty local file when a USS file download fails, so failed downloads no longer leave orphaned 0-byte files on disk. [#3009](https://github.com/zowe/zowe-cli/issues/3009)
+
 ## `8.44.0`
 
 - Enhancement: Added the `maxDecompressedResponseBytes` option to the `IDownloadSingleOptions` and `IDownloadOptions` interfaces to override the new 8 GiB limit on the decompressed size of a data set or USS file download. Exceeding the limit fails the download and leaves the output incomplete. [#3011](https://github.com/zowe/zowe-cli/pull/3011)
