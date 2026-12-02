@@ -2,6 +2,10 @@
 
 All notable changes to the Imperative package will be documented in this file.
 
+## Recent Changes
+
+- BugFix: Limited startup failure diagnostics to platform, architecture, and runtime versions. Command arguments and attached error reports are no longer included in the diagnostic dump. [#XXXX](https://github.com/zowe/zowe-cli/pull/XXXX)
+
 ## `8.44.0`
 
 - BugFix: Preserve environment variable references when saving configuration, including values parsed as JSON, without changing the resolved values held in memory. [#3022](https://github.com/zowe/zowe-cli/pull/3022)
