@@ -36,7 +36,4 @@ export interface IPromptOptions {
      * @memberof IPromptOptions
      */
     maskChar?: string | null;
-
-    /** Write the prompt to stderr. Defaults to stdout. @internal */
-    toStderr?: boolean;
 }

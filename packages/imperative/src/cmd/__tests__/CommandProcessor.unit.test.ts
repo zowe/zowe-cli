@@ -1173,7 +1173,8 @@ describe("Command Processor", () => {
         expect(commandResponse.stderr.toString()).toContain(commandDef.chainedHandlers[0].handler);
     });
 
-    it("should invoke two chained handlers without errors", async () => {
+    it("should preserve the config warning through two successful chained handlers", async () => {
+        const warning = "Skipped untrusted project config";
         const commandDef: ICommandDefinition = JSON.parse(JSON.stringify(SAMPLE_COMMAND_REAL_HANDLER));
         const handler = commandDef.handler;
         delete commandDef.handler;
@@ -1195,6 +1196,7 @@ describe("Command Processor", () => {
             commandLine: "",
             promptPhrase: "dummydummy"
         });
+        (processor as any).mConfig = { untrustedConfigFilesMessage: warning };
 
         const parms: any = {
             arguments: {
@@ -1208,6 +1210,7 @@ describe("Command Processor", () => {
         };
         const commandResponse: ICommandResponse = await processor.invoke(parms);
         expect(commandResponse.success).toBe(true);
+        expect(commandResponse.stderr.toString()).toBe(`Warning: ${warning}\n`);
     });
 
     it("should handle an imperative error thrown from a chained handler", async () => {
@@ -1550,8 +1553,10 @@ describe("Command Processor", () => {
         );
     });
 
-    it("should include ignored config guidance in failed command stderr and JSON error details", async () => {
+    it("should buffer the warning with stderr and preserve the handler's JSON error details", async () => {
         const message = "Ignored project config: /shared/zowe.config.json (untrusted directory)";
+        const writeStdout = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+        const writeStderr = jest.spyOn(process.stderr, "write").mockImplementation(() => true);
         const processor = new CommandProcessor({
             envVariablePrefix: ENV_VAR_PREFIX,
             fullDefinition: SAMPLE_COMPLEX_COMMAND,
@@ -1564,13 +1569,13 @@ describe("Command Processor", () => {
         (processor as any).mConfig = { untrustedConfigFilesMessage: message };
         const result = await processor.invoke({
             arguments: { _: [], $0: "", valid: true, throwImperative: true },
-            silent: true,
             responseFormat: "json"
         });
         expect(result.success).toBe(false);
-        expect(result.stderr.toString()).toContain(message);
-        expect(result.error.additionalDetails).toContain(message);
-        expect(result.error.additionalDetails).toContain("More details!");
+        expect(writeStderr).not.toHaveBeenCalledWith(expect.stringContaining(message));
+        expect(result.stderr.toString()).toContain(`Warning: ${message}\n`);
+        expect(JSON.parse(writeStdout.mock.calls[0][0].toString()).stderr).toBe(result.stderr.toString());
+        expect(result.error.additionalDetails).toBe("More details!");
     });
 
     it("should handle the handler rejecting with a message", async () => {
@@ -2532,7 +2537,7 @@ describe("Command Processor", () => {
         const configPath = "/project/zowe.config.json";
         const warning = `Skipped ${configPath}`;
         const stdinTTY = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
-        const stderrTTY = Object.getOwnPropertyDescriptor(process.stderr, "isTTY");
+        const stdoutTTY = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
         let config: Config;
         let reload: jest.MockedFunction<Config["reload"]>;
 
@@ -2544,14 +2549,14 @@ describe("Command Processor", () => {
             jest.spyOn(process.stdout, "write").mockImplementation(() => true);
             jest.spyOn(process.stderr, "write").mockImplementation(() => true);
             Object.defineProperty(process.stdin, "isTTY", { value: true, configurable: true });
-            Object.defineProperty(process.stderr, "isTTY", { value: true, configurable: true });
+            Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true });
         });
 
         afterEach(() => {
             if (stdinTTY) Object.defineProperty(process.stdin, "isTTY", stdinTTY);
             else delete process.stdin.isTTY;
-            if (stderrTTY) Object.defineProperty(process.stderr, "isTTY", stderrTTY);
-            else delete process.stderr.isTTY;
+            if (stdoutTTY) Object.defineProperty(process.stdout, "isTTY", stdoutTTY);
+            else delete process.stdout.isTTY;
         });
 
         function processor(daemonContext?: ConstructorParameters<typeof CommandProcessor>[0]["daemonContext"]): CommandProcessor {
@@ -2573,22 +2578,31 @@ describe("Command Processor", () => {
                 const readPrompt = jest.spyOn(CliUtils, "readPrompt").mockResolvedValue(answer);
                 reload.mockImplementation(async opts => {
                     expect(await opts.trustPromptFn("/project")).toBe(trusted);
+                    if (trusted) {
+                        jest.replaceProperty(config, "untrustedConfigFilesMessage", "");
+                    }
                 });
                 const result = await processor().invoke({ arguments: { _: [], $0: "", valid: true }, responseFormat: "json" });
                 expect(result.success).toBe(true);
-                expect(result.stderr.toString()).toContain(warning);
-                expect(readPrompt).toHaveBeenCalledWith(expect.stringContaining("/project"), { toStderr: true });
+                expect(result.error).toBeUndefined();
+                expect(result.stderr.toString()).toBe(trusted ? "" : `Warning: ${warning}\n`);
+                expect(process.stderr.write).not.toHaveBeenCalled();
+                expect(readPrompt).toHaveBeenCalledWith(expect.stringContaining("/project"), undefined);
             }
         );
 
-        it("does not prompt for local commands with piped input", async () => {
-            Object.defineProperty(process.stdin, "isTTY", { value: false });
+        it.each(["stdin", "stdout"] as const)("does not prompt for local commands with redirected %s", async (stream) => {
+            Object.defineProperty(process[stream], "isTTY", { value: false });
             const result = await processor().invoke({ arguments: { _: [], $0: "", valid: true } });
             expect(reload).not.toHaveBeenCalled();
-            expect(result.stderr.toString()).toContain(warning);
+            expect(result.success).toBe(true);
+            expect(result.stderr.toString()).toContain(`Warning: ${warning}\n`);
+            expect(process.stderr.write).toHaveBeenCalledWith(`Warning: ${warning}\n`);
+            expect(jest.mocked(process.stderr.write).mock.invocationCallOrder[0])
+                .toBeLessThan(jest.mocked(CliUtils.getOptValuesFromConfig).mock.invocationCallOrder[0]);
         });
 
-        it("sends the daemon prompt to client stderr and uses the client's answer during reload", async () => {
+        it("sends the prompt to the daemon client and uses the client's answer during reload", async () => {
             Object.defineProperty(process.stdin, "isTTY", { value: false });
             const socket = Object.assign(new EventEmitter(), { end: jest.fn(), write: jest.fn() });
             socket.write.mockImplementation((frame: string) => {
@@ -2603,7 +2617,7 @@ describe("Command Processor", () => {
                 .invoke({ arguments: { _: [], $0: "", valid: true }, responseFormat: "json" });
             expect(result.success).toBe(true);
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(JSON.parse(socket.write.mock.calls[0][0].trim())).toEqual({ stderr: expect.stringContaining("/project"), prompt: "" });
+            expect(JSON.parse(socket.write.mock.calls[0][0].trim())).toEqual({ prompt: expect.stringContaining("/project") });
         });
 
         it("reloads without a prompt for non-interactive daemon clients", async () => {
@@ -2612,8 +2626,10 @@ describe("Command Processor", () => {
                 .invoke({ arguments: { _: [], $0: "", valid: true }, responseFormat: "json" });
             expect(result.success).toBe(true);
             expect(reload).toHaveBeenCalledWith({ trustPromptFn: undefined });
-            expect(socket.write.mock.calls.some(([frame]) => "prompt" in JSON.parse(frame.trim()))).toBe(false);
-            expect(result.stderr.toString()).toContain(warning);
+            const frames = socket.write.mock.calls.map(([frame]) => JSON.parse(frame.trim()));
+            expect(JSON.parse(frames[0].stdout).stderr).toBe(`Warning: ${warning}\n`);
+            expect(frames.some(frame => "prompt" in frame || "stderr" in frame)).toBe(false);
+            expect(result.stderr.toString()).toBe(`Warning: ${warning}\n`);
         });
     });
 

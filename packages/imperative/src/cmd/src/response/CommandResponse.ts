@@ -599,10 +599,10 @@ export class CommandResponse implements ICommandResponseApi {
                     if (outer.mStream) {
                         return new Promise<string>((resolve) => {
 
-                            // The native client displays stderr before reading the prompt reply.
-                            const prompt = opts?.toStderr ? "" : msg;
-                            const stderr = opts?.toStderr ? msg : undefined;
-                            const daemonRequest = DaemonRequest.create(opts?.hideText ? { stderr, securePrompt: prompt } : { stderr, prompt });
+                            // send prompt content
+                            const daemonRequest = opts?.hideText ?
+                                DaemonRequest.create({ securePrompt: msg }) :
+                                DaemonRequest.create({ prompt: msg });
 
                             outer.writeStream(daemonRequest);
 
@@ -908,6 +908,11 @@ export class CommandResponse implements ICommandResponseApi {
      */
     public bufferStderr(data: Buffer | string) {
         this.mStderr = Buffer.concat([this.mStderr, data instanceof Buffer ? data : Buffer.from(data)]);
+    }
+
+    /** Get the stderr collected so far. @internal */
+    public get bufferedStderr(): Buffer {
+        return this.mStderr;
     }
 
     /**

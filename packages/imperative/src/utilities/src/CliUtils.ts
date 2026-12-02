@@ -502,12 +502,11 @@ export class CliUtils {
             secToWait = maxSecToWait;
         }
 
-        const output = opts?.toStderr ? process.stderr : process.stdout;
         let response: string;
         try {
             response = await read({
                 input: process.stdin,
-                output,
+                output: process.stdout,
                 terminal: true,
                 prompt: message,
                 silent: opts?.hideText,
@@ -515,7 +514,7 @@ export class CliUtils {
                 timeout: secToWait * 1000 // eslint-disable-line @typescript-eslint/no-magic-numbers
             });
             if (opts?.hideText) {
-                output.write("\r\n");
+                process.stdout.write("\r\n");
             }
         } catch (err) {
             if (err.message === "canceled") {

@@ -416,7 +416,7 @@ export class CommandProcessor {
             const retrySkippedFiles = cliConfig === this.mConfig && Object.keys(cliConfig?.untrustedConfigFiles ?? {}).length > 0;
             const interactive = !params.silent && (daemonRequest
                 ? daemonRequest.interactive === true && this.mDaemonContext.stream != null
-                : process.stdin.isTTY && process.stderr.isTTY);
+                : process.stdin.isTTY && process.stdout.isTTY);
             if (daemonRequest || retrySkippedFiles && interactive) {
                 await cliConfig.reload({
                     trustPromptFn: interactive ? dir => CommandProcessor.promptForConfigTrust(prepareResponse, dir) : undefined
@@ -427,6 +427,11 @@ export class CommandProcessor {
                     commandDefinition: this.definition,
                     commandArguments: params.arguments
                 });
+            }
+
+            const trustMessage = (this.mConfig ?? cliConfig)?.untrustedConfigFilesMessage;
+            if (trustMessage) {
+                prepareResponse.console.error(`Warning: ${trustMessage}`);
             }
 
             const commandLine = Censor.censorCommandLine(ImperativeConfig.instance.commandLine || this.commandLine, params.arguments);
@@ -473,6 +478,7 @@ export class CommandProcessor {
         Censor.setCommandArguments(preparedArgs);
         const response = this.constructResponseObject(params);
         response.succeeded();
+        response.bufferStderr(prepareResponse.bufferedStderr);
 
         // prompt the user for any requested fields
         if (this.promptPhrase != null) {
@@ -661,7 +667,7 @@ export class CommandProcessor {
             let chainedResponse: CommandResponse;
 
             let bufferedStdOut = Buffer.from([]);
-            let bufferedStdErr = Buffer.from([]);
+            let bufferedStdErr = response.bufferedStderr;
             if (preparedArgs.showInputsOnly) {
                 this.showInputsOnly({
                     response,
@@ -1000,8 +1006,7 @@ export class CommandProcessor {
     private static async promptForConfigTrust(response: CommandResponse, dir: string): Promise<boolean> {
         try {
             const answer = await response.console.prompt(
-                `Trust project configuration in '${dir}' for this and future commands? [y/N] `,
-                { toStderr: true }
+                `Trust project configuration in '${dir}' for this and future commands? [y/N] `
             );
             const reply = answer?.trim().toLowerCase();
             return reply === "y" || reply === "yes";
@@ -1069,19 +1074,7 @@ export class CommandProcessor {
      * @memberof CommandProcessor
      */
     private finishResponse(response: CommandResponse): ICommandResponse {
-        let json: ICommandResponse = response.buildJsonResponse();
-        const trustMessage = (this.mConfig ?? ImperativeConfig.instance.config)?.untrustedConfigFilesMessage;
-        if (trustMessage) {
-            response.console.error(trustMessage);
-            if (!json.success) {
-                response.setError({
-                    ...json.error,
-                    msg: json.error?.msg ?? json.message,
-                    additionalDetails: [json.error?.additionalDetails, trustMessage].filter(Boolean).join("\n\n")
-                });
-            }
-            json = response.buildJsonResponse();
-        }
+        const json: ICommandResponse = response.buildJsonResponse();
         if (!response.silent) {
             switch (response.responseFormat) {
                 case "json":

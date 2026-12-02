@@ -297,7 +297,7 @@ pub async fn run_daemon_command(
             DaemonResponse {
                 argv: Some(zowe_cmd_args.to_vec()),
                 cwd: Some(cwd.into_os_string().into_string().unwrap()),
-                interactive: Some(stdin_is_terminal && io::stderr().is_terminal()),
+                interactive: Some(stdin_is_terminal && io::stdout().is_terminal()),
                 env: Some(util_get_zowe_env()),
                 stdinLength: Some(stdin.len() as i32),
                 stdin: None,
