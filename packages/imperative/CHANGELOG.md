@@ -4,7 +4,7 @@ All notable changes to the Imperative package will be documented in this file.
 
 ## Recent Changes
 
-- BugFix: Fixed warning and error messages not displayed in console before logger is initialized.
+- BugFix: Fixed warning and error messages not displayed in console before logger is initialized. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
 - **Breaking**: Updated the `Config.search` method to skip config files in world-writable directories and in directories that are not trusted. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
   - These checks can be bypassed with the `ZOWE_CONFIG_ALLOW_WORLD_WRITABLE` and `ZOWE_CONFIG_ALLOW_UNTRUSTED_DIRS` environment variables.
   - In CI environments, the trusted directory check is skipped.
