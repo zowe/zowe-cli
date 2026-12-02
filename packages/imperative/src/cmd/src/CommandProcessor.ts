@@ -1001,7 +1001,7 @@ export class CommandProcessor {
         try {
             const answer = await response.console.prompt(
                 `Trust project configuration in '${dir}' for this and future commands? [y/N] `,
-                { toStderr: true, exitOnCancel: false }
+                { toStderr: true }
             );
             const reply = answer?.trim().toLowerCase();
             return reply === "y" || reply === "yes";

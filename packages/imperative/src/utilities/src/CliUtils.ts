@@ -518,7 +518,7 @@ export class CliUtils {
                 output.write("\r\n");
             }
         } catch (err) {
-            if (err.message === "canceled" && opts?.exitOnCancel !== false) {
+            if (err.message === "canceled") {
                 process.exit(2);
             } else if (err.message === "timed out") {
                 return null;

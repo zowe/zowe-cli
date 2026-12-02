@@ -2577,7 +2577,7 @@ describe("Command Processor", () => {
                 const result = await processor().invoke({ arguments: { _: [], $0: "", valid: true }, responseFormat: "json" });
                 expect(result.success).toBe(true);
                 expect(result.stderr.toString()).toContain(warning);
-                expect(readPrompt).toHaveBeenCalledWith(expect.stringContaining("/project"), { toStderr: true, exitOnCancel: false });
+                expect(readPrompt).toHaveBeenCalledWith(expect.stringContaining("/project"), { toStderr: true });
             }
         );
 
