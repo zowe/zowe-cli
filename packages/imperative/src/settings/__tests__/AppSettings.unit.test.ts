@@ -67,14 +67,9 @@ describe("AppSettings", () => {
         credentialManagerOptions: {}
     };
 
-    beforeEach(() => {
-        jest.spyOn(fs, "lstatSync").mockReturnValue({ isFile: () => true } as fs.Stats);
-    });
-
     afterEach(() => {
         // Each test should be isolated so clean up any changes that might have happened to the settings file.
         (AppSettings as any).mInstance = undefined;
-        jest.mocked(fs.lstatSync).mockRestore();
     });
 
     describe("initialization static errors", () => {

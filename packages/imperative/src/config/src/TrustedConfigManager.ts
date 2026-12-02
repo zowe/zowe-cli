@@ -15,7 +15,6 @@ import * as path from "path";
 import { ImperativeError } from "../../error";
 import { Logger } from "../../logger";
 import { ISettingsFile } from "../../settings/src/doc/ISettingsFile";
-import { JSONSettingsFilePersistence } from "../../settings/src/persistance/JSONSettingsFilePersistence";
 
 /**
  * Callback that asks the user whether a directory containing a project config
@@ -152,7 +151,6 @@ export class TrustedConfigManager {
     private static readSettings(cliHome: string, ignoreErrors = true): Partial<ISettingsFile> {
         const file = this.settingsFile(cliHome);
         try {
-            JSONSettingsFilePersistence.checkSettingsFile(file);
             const settings = JSON.parse(fs.readFileSync(file, "utf-8"));
             if (settings == null || typeof settings !== "object" || Array.isArray(settings)) {
                 throw new Error("Settings must be a JSON object");
@@ -170,7 +168,6 @@ export class TrustedConfigManager {
     private static writeSettings(cliHome: string, settings: Partial<ISettingsFile>): void {
         const file = this.settingsFile(cliHome);
         fs.mkdirSync(path.dirname(file), { recursive: true });
-        JSONSettingsFilePersistence.checkSettingsFile(file);
         fs.writeFileSync(file, JSON.stringify(settings, null, 2), { mode: 0o600 });
     }
 }

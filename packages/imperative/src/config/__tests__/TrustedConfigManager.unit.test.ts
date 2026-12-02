@@ -33,7 +33,6 @@ describe("TrustedConfigManager", () => {
         jest.mocked(fs.writeFileSync).mockImplementation((file, data) => files.set(String(file), String(data)));
         jest.mocked(fs.existsSync).mockImplementation((file) => files.has(String(file)));
         jest.mocked(fs.statSync).mockReturnValue({ mode: 0o755, isDirectory: () => true } as fs.Stats);
-        jest.mocked(fs.lstatSync).mockReturnValue({ isFile: () => true } as fs.Stats);
         jest.mocked(fs.realpathSync.native).mockImplementation((file) => String(file));
         jest.spyOn(Logger.prototype, "warn").mockImplementation();
         jest.spyOn(os, "homedir").mockReturnValue(fakeHome);
@@ -116,9 +115,9 @@ describe("TrustedConfigManager", () => {
         expect(fs.writeFileSync).not.toHaveBeenCalled();
     });
 
-    (process.platform === "win32" ? it.skip : it)("should refuse a saved allow list when the file cannot be inspected", async () => {
+    it("should refuse a saved allow list when the file cannot be read", async () => {
         files.set(settingsFile, JSON.stringify({ trustedProjectDirs: [tmp] }));
-        jest.mocked(fs.lstatSync).mockImplementationOnce(() => { throw new Error("Access denied"); });
+        jest.mocked(fs.readFileSync).mockImplementationOnce(() => { throw new Error("Access denied"); });
         await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome)).resolves.toBe(false);
         expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(expect.stringContaining("Access denied"));
     });

@@ -16,7 +16,6 @@ import { TrustedConfigManager } from "../src/TrustedConfigManager";
 import { AppSettings } from "../../settings/src/AppSettings";
 import { JSONSettingsFilePersistence } from "../../settings/src/persistance/JSONSettingsFilePersistence";
 import { ISettingsFile } from "../../settings/src/doc/ISettingsFile";
-import { Logger } from "../../logger";
 
 describe("Trusted config persistence", () => {
     let cliHome: string;
@@ -25,12 +24,10 @@ describe("Trusted config persistence", () => {
     beforeEach(() => {
         cliHome = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "zowe-trust-settings-")));
         settingsFile = path.join(cliHome, "settings", "imperative.json");
-        jest.spyOn(Logger.prototype, "warn").mockImplementation();
     });
 
     afterEach(() => {
         fs.rmSync(cliHome, { recursive: true, force: true });
-        jest.restoreAllMocks();
     });
 
     it("preserves trust additions and removals when an existing settings instance saves other options", () => {
@@ -79,24 +76,37 @@ describe("Trusted config persistence", () => {
             expect(fs.statSync(settingsFile).mode & 0o777).toBe(0o664);
         });
 
-        it("does not read or overwrite a linked allow list", () => {
+        it("reads and updates linked settings while preserving the target's permissions", () => {
             const target = path.join(cliHome, "target.json");
-            const contents = JSON.stringify({ trustedProjectDirs: [cliHome] });
-            fs.writeFileSync(target, contents);
+            const initial: ISettingsFile = { overrides: { CredentialManager: false }, trustedProjectDirs: [] };
+            fs.writeFileSync(target, JSON.stringify(initial));
+            fs.chmodSync(target, 0o664);
             fs.mkdirSync(path.dirname(settingsFile));
             fs.symlinkSync(target, settingsFile);
-            expect(TrustedConfigManager.list(cliHome)).toEqual([]);
-            expect(() => TrustedConfigManager.add(cliHome, cliHome)).toThrow("symbolic link");
-            expect(fs.readFileSync(target, "utf8")).toBe(contents);
-            expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(expect.stringContaining("symbolic link"));
+
+            const persistence = new JSONSettingsFilePersistence(settingsFile);
+            expect(persistence.read()).toEqual(initial);
+            const settings = new AppSettings(persistence, initial);
+            TrustedConfigManager.add(cliHome, cliHome);
+            expect(TrustedConfigManager.list(cliHome)).toEqual([cliHome]);
+            settings.set("overrides", "CredentialManager", "plugin");
+
+            expect(JSON.parse(fs.readFileSync(target, "utf8"))).toEqual({
+                overrides: { CredentialManager: "plugin" }, trustedProjectDirs: [cliHome]
+            });
+            expect(fs.lstatSync(settingsFile).isSymbolicLink()).toBe(true);
+            expect(fs.statSync(target).mode & 0o777).toBe(0o664);
         });
 
-        it("does not create the target of a dangling settings link", () => {
+        it("creates a missing linked settings target with mode 0600", () => {
             const target = path.join(cliHome, "missing.json");
             fs.mkdirSync(path.dirname(settingsFile));
             fs.symlinkSync(target, settingsFile);
-            expect(() => TrustedConfigManager.add(cliHome, cliHome)).toThrow("symbolic link");
-            expect(fs.existsSync(target)).toBe(false);
+
+            TrustedConfigManager.add(cliHome, cliHome);
+
+            expect(fs.statSync(target).mode & 0o777).toBe(0o600);
+            expect(TrustedConfigManager.list(cliHome)).toEqual([cliHome]);
         });
     });
 });

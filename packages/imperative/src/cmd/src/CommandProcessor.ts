@@ -111,21 +111,6 @@ export class CommandProcessor {
      * @memberof CommandProcessor
      */
     private static readonly ERROR_TAG: string = "Command Processor Error:";
-
-    /** Ask the command's client whether it trusts the directory. */
-    private static async promptForConfigTrust(response: CommandResponse, dir: string): Promise<boolean> {
-        try {
-            const answer = await response.console.prompt(
-                `Trust project configuration in '${dir}' for this and future commands? [y/N] `,
-                { toStderr: true, exitOnCancel: false }
-            );
-            const reply = answer?.trim().toLowerCase();
-            return reply === "y" || reply === "yes";
-        } catch (err) {
-            Logger.getImperativeLogger().warn(`Unable to prompt for trust of '${dir}'; project configuration will be ignored: ${err.message}`);
-            return false;
-        }
-    }
     /**
      * The root command name of the CLI (specified in the Imperative Configuration document)
      * @private
@@ -1009,6 +994,21 @@ export class CommandProcessor {
             responseFormat: params.responseFormat,
             stream: this.mDaemonContext?.stream ?? ImperativeConfig.instance.daemonContext?.stream
         });
+    }
+
+    /** Ask the command's client whether it trusts the directory. */
+    private static async promptForConfigTrust(response: CommandResponse, dir: string): Promise<boolean> {
+        try {
+            const answer = await response.console.prompt(
+                `Trust project configuration in '${dir}' for this and future commands? [y/N] `,
+                { toStderr: true, exitOnCancel: false }
+            );
+            const reply = answer?.trim().toLowerCase();
+            return reply === "y" || reply === "yes";
+        } catch (err) {
+            Logger.getImperativeLogger().warn(`Unable to prompt for trust of '${dir}'; project configuration will be ignored: ${err.message}`);
+            return false;
+        }
     }
 
     /**
