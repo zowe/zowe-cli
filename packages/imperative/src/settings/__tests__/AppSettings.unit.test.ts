@@ -9,55 +9,21 @@
 *
 */
 
-import Mock = jest.Mock;
-
 jest.mock("fs");
 jest.mock("jsonfile");
 
 import { AppSettings } from "..";
-import * as fs from "fs";
 import { SettingsAlreadyInitialized, SettingsNotInitialized } from "../src/errors";
-import { readFileSync, writeFile, writeFileSync } from "jsonfile";
+import { readFileSync, writeFileSync } from "jsonfile";
 import { ISettingsFile } from "../src/doc/ISettingsFile";
-import { deepmerge } from "deepmerge-ts";
+import { cloneDeep } from "lodash";
 import { JSONSettingsFilePersistence } from "../src/persistance/JSONSettingsFilePersistence";
 import { PersistenceLevel } from "../../security/src/doc/IDefaultCredentialManagerOptions";
 
-/**
- * Type of all the keys in the app settings class
- */
-type AppSettingsPublicKeys = {
-    [K in keyof AppSettings]: AppSettings[K]
-};
-
-/**
- * An interface that explicitly defines private methods available to the public
- * for testing purposes only. This only works for an instantiated {@link AppSettings}
- * class object, so use it wisely.
- */
-interface IAppSettingsAllMethods extends AppSettingsPublicKeys {
-    flush: () => void;
-}
-
-/**
- * Takes a settings object and publicizes all protected and private methods and variables.
- * Should be used for testing purposes only.
- *
- * @param settings The settings to expose.
- *
- * @returns The input settings parameter typed as the IAppSettingsAllMethod interface. This is
- *          possible because there is really no such thing as a private variable in typescript.
- */
-const exposeAppSettingsInternal = (settings: AppSettings): IAppSettingsAllMethods => {
-    return (settings as any) as IAppSettingsAllMethods;
-};
-
 describe("AppSettings", () => {
     const mocks = {
-        existsSync: fs.existsSync as unknown as Mock<typeof fs.existsSync>,
-        writeFile: writeFile as unknown as Mock<typeof writeFile>,
-        writeFileSync: writeFileSync as Mock<typeof writeFileSync>,
-        readFileSync: readFileSync as Mock<typeof readFileSync>
+        writeFileSync: jest.mocked(writeFileSync),
+        readFileSync: jest.mocked(readFileSync)
     };
 
     const defaultSettings: ISettingsFile = {
@@ -80,7 +46,7 @@ describe("AppSettings", () => {
         });
 
         it("should error when initialized more than once", () => {
-            mocks.readFileSync.mockReturnValueOnce(defaultSettings as any);
+            mocks.readFileSync.mockReturnValueOnce(defaultSettings);
 
             AppSettings.initialize("test.json",defaultSettings);
 
@@ -92,7 +58,7 @@ describe("AppSettings", () => {
 
     describe("constructing class scenarios", () => {
         it("should return the correct instance", () => {
-            mocks.readFileSync.mockReturnValueOnce(defaultSettings as any);
+            mocks.readFileSync.mockReturnValueOnce(defaultSettings);
 
             const appSettingsInstance = AppSettings.initialize("test.json",defaultSettings);
 
@@ -157,10 +123,9 @@ describe("AppSettings", () => {
             ];
 
             for (const scenario of scenarios) {
-                mocks.readFileSync.mockReturnValueOnce(scenario.provided as any);
+                mocks.readFileSync.mockReturnValueOnce(scenario.provided);
 
                 AppSettings.initialize("file", defaultSettings);
-                exposeAppSettingsInternal(AppSettings.instance).flush();
                 expect(AppSettings.instance.getSettings()).toEqual(scenario.expected);
                 (AppSettings as any).mInstance = undefined;
             }
@@ -237,54 +202,38 @@ describe("AppSettings", () => {
     });
 
     describe("writing settings", () => {
-        /**
-         * Takes an app settings object and mocks the {@link IAppSettingsAllMethods#writeSettingsFile} method
-         * @param settings The settings to modify.
-         */
-        const mockAppSettingsInternal = (settings: AppSettings): IAppSettingsAllMethods => {
-            const returnSettings = exposeAppSettingsInternal(settings);
-
-            returnSettings.flush = jest.fn();
-            return returnSettings;
-        };
-
         beforeAll(() => {
-            mocks.readFileSync.mockReturnValue(defaultSettings as any);
+            mocks.readFileSync.mockReturnValue(defaultSettings);
         });
 
         const fileName = "test.json";
 
-        it("should write to a settings file", async () => {
-            mocks.writeFileSync.mockReset();
-            mocks.readFileSync.mockClear();
-            mocks.readFileSync.mockReturnValueOnce(defaultSettings as any);
-            AppSettings.initialize(fileName, defaultSettings);
-            exposeAppSettingsInternal(AppSettings.instance).flush();
-
-            expect(mocks.writeFileSync).toHaveBeenCalledTimes(1);
-            expect(mocks.writeFileSync).toHaveBeenCalledWith(fileName, defaultSettings, {spaces: 2, mode: 0o600});
-
-            // Clean up from previous test
-            (AppSettings as any).mInstance = undefined;
-            mocks.writeFile.mockClear();
-
-            const testLoadSettings = {
-                abcd: "test"
+        it("updates only the requested key in the latest settings file", () => {
+            mocks.writeFileSync.mockClear();
+            const initial = {
+                ...defaultSettings,
+                credentialManagerOptions: { oldOption: "removed", currentOption: "old" },
+                obsoleteSetting: "removed on disk"
             };
+            const latest = {
+                credentialManagerOptions: { currentOption: "new", addedOption: true },
+                customSetting: "added on disk"
+            };
+            mocks.readFileSync.mockReturnValueOnce(initial).mockReturnValueOnce(latest);
+            const settings = AppSettings.initialize(fileName, defaultSettings);
+            const cached = settings.getSettings();
 
-            mocks.readFileSync.mockReturnValueOnce(testLoadSettings as any);
+            settings.set("credentialManagerOptions", "persist", PersistenceLevel.LocalMachine);
 
-            AppSettings.initialize(fileName, defaultSettings);
-            exposeAppSettingsInternal(AppSettings.instance).flush();
-
-            expect(mocks.writeFileSync).toHaveBeenCalledTimes(2);
-            expect(mocks.writeFileSync).toHaveBeenCalledWith(
-                fileName,
-                deepmerge(JSON.parse(JSON.stringify(defaultSettings)), testLoadSettings),
-                {spaces: 2, mode: 0o600}
-            );
-
+            const expected = {
+                ...latest,
+                credentialManagerOptions: { ...latest.credentialManagerOptions, persist: PersistenceLevel.LocalMachine }
+            };
+            expect(mocks.writeFileSync).toHaveBeenCalledTimes(1);
+            expect(mocks.writeFileSync).toHaveBeenCalledWith(fileName, expected, {spaces: 2, mode: 0o600});
+            expect(cached).toEqual({ ...defaultSettings, ...expected });
         });
+
         it("should write to a settings file if one does not exist", async () => {
             mocks.writeFileSync.mockReset();
             mocks.readFileSync.mockClear();
@@ -299,10 +248,10 @@ describe("AppSettings", () => {
         });
 
         describe("setting overrides", () => {
-            let appSettings: IAppSettingsAllMethods;
+            let appSettings: AppSettings;
 
             beforeEach(() => {
-                appSettings = mockAppSettingsInternal(new AppSettings(new JSONSettingsFilePersistence("some-file"), defaultSettings));
+                appSettings = new AppSettings({ read: () => undefined, write: jest.fn() }, cloneDeep(defaultSettings));
             });
 
             it("should have the defaults unchanged", () => {
@@ -331,18 +280,15 @@ describe("AppSettings", () => {
                         ...defaultSettings.overrides,
                         [override]: false
                     });
-
-                    // Prepare for the next loop.
-                    (appSettings.flush as Mock<typeof Function>).mockClear();
                 }
             });
         });
 
         describe("setting credential manager options", () => {
-            let appSettings: IAppSettingsAllMethods;
+            let appSettings: AppSettings;
 
             beforeEach(() => {
-                appSettings = mockAppSettingsInternal(new AppSettings(new JSONSettingsFilePersistence("some-file"), defaultSettings));
+                appSettings = new AppSettings({ read: () => undefined, write: jest.fn() }, cloneDeep(defaultSettings));
             });
 
             it("should create credential manager options outside of overrides", () => {

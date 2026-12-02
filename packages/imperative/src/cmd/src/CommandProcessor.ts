@@ -394,8 +394,6 @@ export class CommandProcessor {
 
                 // Define environment variables received from daemon
                 if (this.mDaemonContext.response.env != null) {
-                    // Clients that report interactivity also forward CI for the request.
-                    if (this.mDaemonContext.response.interactive != null) delete process.env.CI;
                     for (const envVarName of Object.keys(process.env)) {
                         if (envVarName.startsWith(`${this.mEnvVariablePrefix}_`)) {
                             delete process.env[envVarName];

@@ -65,6 +65,7 @@ export class AppSettings {
         AppSettings.mInstance = new AppSettings(
             persistence,
             initialSettings as ISettingsFile,
+            defaults,
         );
 
         Logger.getImperativeLogger().trace("Settings were loaded");
@@ -84,17 +85,19 @@ export class AppSettings {
      */
     private readonly settings: ISettingsFile;
     private readonly persistence: ISettingsFilePersistence;
+    private readonly defaults: Partial<ISettingsFile>;
 
     /**
      *  Constructs a new settings object
      *
      * @param persistence
      * @param initial Initial settings object
+     * @param defaults Default values used by the in-memory settings view
      */
-    constructor(persistence: ISettingsFilePersistence, initial: ISettingsFile) {
+    constructor(persistence: ISettingsFilePersistence, initial: ISettingsFile, defaults: Partial<ISettingsFile> = {}) {
         this.persistence = persistence;
-
         this.settings = initial;
+        this.defaults = cloneDeep(defaults);
     }
 
     /**
@@ -130,17 +133,31 @@ export class AppSettings {
      * @param value
      */
     public set(namespace: keyof ISettingsFile, key: string, value: SettingValue): void {
-        let namespaceObj = this.settings[namespace];
-        if (namespaceObj == null || typeof namespaceObj !== "object") {
-            if (namespace === "credentialManagerOptions") {
-                namespaceObj = this.settings.credentialManagerOptions = {};
-            } else {
-                throw new ImperativeError({msg: `Namespace ${namespace} does not exist`});
+        try {
+            const latest = this.readLatestSettings();
+            let namespaceObj = latest[namespace];
+            if (namespaceObj == null || typeof namespaceObj !== "object") {
+                const cached = this.settings[namespace];
+                if (namespace !== "credentialManagerOptions" && (cached == null || typeof cached !== "object")) {
+                    throw new ImperativeError({msg: `Namespace ${namespace} does not exist`});
+                }
+                namespaceObj = Array.isArray(cached) ? [] : {};
+                Object.assign(latest, { [namespace]: namespaceObj });
             }
-        }
 
-        (namespaceObj as Record<string, SettingValue>)[key] = value;
-        this.flush();
+            (namespaceObj as Record<string, SettingValue>)[key] = value;
+            const updated = deepmerge(cloneDeep(this.defaults), latest);
+            this.persistence.write(latest);
+
+            for (const setting of Object.keys(this.settings) as Array<keyof ISettingsFile>) {
+                if (!Object.hasOwn(updated, setting)) delete this.settings[setting];
+            }
+            Object.assign(this.settings, updated);
+        } catch (err) {
+            Logger.getImperativeLogger().error("Unable to save settings");
+            Logger.getImperativeLogger().error(err.toString());
+            throw err;
+        }
     }
 
     /**
@@ -171,29 +188,17 @@ export class AppSettings {
         return this.settings;
     }
 
-    /**
-     * Writes settings to the file
-     */
-    private flush() {
+    private readLatestSettings(): ISettingsFile {
+        let settings: ISettingsFile;
         try {
-            // Trust decisions may have been saved after this singleton was initialized.
-            // Preserve the latest allow list when saving unrelated settings.
-            try {
-                const persisted = this.persistence.read();
-                if (persisted?.trustedProjectDirs !== undefined) {
-                    this.settings.trustedProjectDirs = persisted.trustedProjectDirs;
-                } else {
-                    delete this.settings.trustedProjectDirs;
-                }
-            } catch (err) {
-                if (err.code !== "ENOENT") throw err;
-            }
-            this.persistence.write(this.settings);
+            settings = this.persistence.read();
         } catch (err) {
-            Logger.getImperativeLogger().error("Unable to save settings");
-            Logger.getImperativeLogger().error(err.toString());
-
-            throw err;
+            if (err.code !== "ENOENT") throw err;
         }
+        if (settings === undefined) return cloneDeep(this.settings);
+        if (settings === null || typeof settings !== "object" || Array.isArray(settings)) {
+            throw new ImperativeError({msg: "Settings must be a JSON object"});
+        }
+        return cloneDeep(settings);
     }
 }
