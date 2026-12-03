@@ -60,6 +60,15 @@ export class TrustedConfigManager {
      * @param startDir Project directory explicitly requested by the caller
      */
     public static async isDirTrusted(dirPath: string, cliHome: string, promptFn?: TrustPromptFn, startDir?: string): Promise<boolean> {
+        if (this.isDirTrustedWithoutPrompt(dirPath, cliHome, startDir)) return true;
+        return promptFn != null ? await promptFn(dirPath) === true : false;
+    }
+
+    /**
+     * Same as {@link TrustedConfigManager.isDirTrusted} but checks only rules 1-4, so it never prompts
+     * and can be used from synchronous code.
+     */
+    public static isDirTrustedWithoutPrompt(dirPath: string, cliHome: string, startDir?: string): boolean {
         const allowEnv = process.env[this.ENV_ALLOW_UNTRUSTED]?.toLowerCase();
         const isCI = Boolean(process.env.CI && process.env.CI !== "false" && process.env.CI !== "0");
         if (isCI || allowEnv === "1" || allowEnv === "true") return true;
@@ -71,9 +80,7 @@ export class TrustedConfigManager {
         const rel = path.relative(this.normalize(os.homedir()), target);
         if (rel === "" || !rel.startsWith("..") && !path.isAbsolute(rel)) return true;
 
-        if (this.list(cliHome).some((d) => this.normalize(d) === target)) return true;
-
-        return promptFn != null ? await promptFn(dirPath) === true : false;
+        return this.list(cliHome).some((d) => this.normalize(d) === target);
     }
 
     /** List trusted directories, skipping relative paths and paths containing symbolic links with a warning. */

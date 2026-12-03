@@ -98,6 +98,13 @@ export class Config {
     private mTrustPromptFn?: TrustPromptFn;
 
     /**
+     * Project config directories approved during the current load (including by prompt),
+     * so that later synchronous checks agree with the discovery decision
+     * @internal
+     */
+    private mApprovedDirs = new Set<string>();
+
+    /**
      * Currently active layer whose properties will be manipulated
      * @internal
      */
@@ -203,6 +210,7 @@ export class Config {
         }
 
         this.mLayers = [];
+        this.mApprovedDirs.clear();
         this.mEnvVarManaged = [];
         this.mHomeDir = opts?.homeDir ?? this.mHomeDir ?? path.join(os.homedir(), `.${this.mApp}`);
         this.mProjectDir = opts?.projectDir ?? process.cwd();
@@ -297,8 +305,32 @@ export class Config {
                 `Set ${TrustedConfigManager.ENV_ALLOW_UNTRUSTED}=true or add it to "trustedProjectDirs" in settings/imperative.json to trust it.`);
             return false;
         }
+        this.mApprovedDirs.add(dir);
         return true;
     };
+
+    // _______________________________________________________________________
+    /**
+     * Check whether a layer may be read from or updated on disk. Global layers are always trusted.
+     * A project layer is trusted only if its directory is, however its path was chosen: during
+     * discovery or later by repointing it with `api.layers.activate`. This check never prompts.
+     * @internal
+     */
+    public isLayerTrusted(layer: IConfigLayer): boolean {
+        if (layer.global || !layer.path) return true;
+        const dir = path.dirname(layer.path);
+        if (this.mApprovedDirs.has(dir)) return true;
+        if (TrustedConfigManager.isWorldWritable(dir)) {
+            Logger.getImperativeLogger().warn(`Skipping project config in world-writable directory: ${dir}`);
+            return false;
+        }
+        const startDir = typeof this.mProjectDir === "string" ? this.mProjectDir : undefined;
+        if (!TrustedConfigManager.isDirTrustedWithoutPrompt(dir, this.mHomeDir, startDir)) {
+            Logger.getImperativeLogger().warn(`Skipping project config in untrusted directory: ${dir}`);
+            return false;
+        }
+        return true;
+    }
 
     // _______________________________________________________________________
     /**
