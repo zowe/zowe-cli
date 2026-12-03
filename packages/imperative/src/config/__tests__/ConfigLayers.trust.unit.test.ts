@@ -31,7 +31,8 @@ describe("Project layer trust after activation", () => {
         const fakeHome = path.join(tmp, "fakeHome");
         trustedDir = path.join(tmp, "work");
         untrustedDir = path.join(tmp, "elsewhere");
-        for (const d of [fakeHome, trustedDir, untrustedDir]) fs.mkdirSync(d);
+        // cliHome must exist because Config normalizes homeDir with realpath on Windows
+        for (const d of [cliHome, fakeHome, trustedDir, untrustedDir]) fs.mkdirSync(d);
         // Keep the OS temp dir from counting as inside the real home directory
         jest.spyOn(os, "homedir").mockReturnValue(fakeHome);
         delete process.env.CI;
