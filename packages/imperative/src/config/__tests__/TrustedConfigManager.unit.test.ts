@@ -72,11 +72,13 @@ describe("TrustedConfigManager", () => {
 
     it("should defer to the prompt function", async () => {
         await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome, () => true)).resolves.toBe(true);
+        files.clear();
         await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome, () => false)).resolves.toBe(false);
     });
 
     it("should await an asynchronous prompt function", async () => {
         await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome, async () => true)).resolves.toBe(true);
+        files.clear();
         await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome, async () => false)).resolves.toBe(false);
     });
 
@@ -84,6 +86,40 @@ describe("TrustedConfigManager", () => {
         await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome, async () => {
             throw new Error("Prompt failed");
         })).rejects.toThrow("Prompt failed");
+    });
+
+    it("should remember an accepted prompt for later loads", async () => {
+        const prompt = jest.fn(async () => true);
+        await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome, prompt)).resolves.toBe(true);
+        expect(JSON.parse(files.get(settingsFile)).trustedProjectDirs).toEqual([tmp]);
+        await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome, prompt)).resolves.toBe(true);
+        expect(prompt).toHaveBeenCalledTimes(1);
+        expect(fs.writeFileSync).toHaveBeenCalledWith(settingsFile, expect.any(String), { mode: 0o600 });
+    });
+
+    it("should warn if an accepted trust decision cannot be saved", async () => {
+        jest.mocked(fs.writeFileSync).mockImplementation(() => { throw new Error("Access denied"); });
+        await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome, () => true)).resolves.toBe(true);
+        expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(expect.stringContaining("could not be saved for future commands"));
+    });
+
+    it("should trust home subdirectories whose names start with two dots", async () => {
+        await expect(TrustedConfigManager.isDirTrusted(path.join(fakeHome, "..project"), cliHome)).resolves.toBe(true);
+    });
+
+    it.each(["null", "[]", "invalid JSON"])("should warn about malformed settings without overwriting them: %s", contents => {
+        files.set(settingsFile, contents);
+        expect(TrustedConfigManager.list(cliHome)).toEqual([]);
+        expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(expect.stringContaining(settingsFile));
+        expect(() => TrustedConfigManager.add(cliHome, tmp)).toThrow();
+        expect(fs.writeFileSync).not.toHaveBeenCalled();
+    });
+
+    it("should refuse a saved allow list when the file cannot be read", async () => {
+        files.set(settingsFile, JSON.stringify({ trustedProjectDirs: [tmp] }));
+        jest.mocked(fs.readFileSync).mockImplementationOnce(() => { throw new Error("Access denied"); });
+        await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome)).resolves.toBe(false);
+        expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(expect.stringContaining("Access denied"));
     });
 
     it("should add, list and remove trusted directories", async () => {
@@ -247,6 +283,52 @@ describe("TrustedConfigManager", () => {
         expect(TrustedConfigManager.isWorldWritable(tmp)).toBe(false);
     });
 
+    (process.platform === "win32" ? describe.skip : describe)("Unix permissions", () => {
+        it.each(["false", "0", "no", ""])("should enforce permissions when the override is %s", value => {
+            process.env[TrustedConfigManager.ENV_ALLOW_WORLD_WRITABLE] = value;
+            jest.mocked(fs.statSync).mockReturnValue({ mode: 0o777 } as fs.Stats);
+            expect(TrustedConfigManager.isWorldWritable(tmp)).toBe(true);
+        });
+
+        it.each(["1", "true", "True", "TRUE"])("should bypass permissions only when explicitly enabled: %s", value => {
+            process.env[TrustedConfigManager.ENV_ALLOW_WORLD_WRITABLE] = value;
+            jest.mocked(fs.statSync).mockReturnValue({ mode: 0o777 } as fs.Stats);
+            expect(TrustedConfigManager.isWorldWritable(tmp)).toBe(false);
+        });
+
+        it.each(["CI", TrustedConfigManager.ENV_ALLOW_UNTRUSTED])("should enforce permissions independently of %s", async key => {
+            process.env[key] = "true";
+            const configPath = path.join(tmp, "app.config.json");
+            files.set(configPath, "{}");
+            jest.mocked(fs.statSync).mockReturnValue({ mode: 0o777, isDirectory: () => true } as fs.Stats);
+            const config = await Config.load("app", { homeDir: cliHome, projectDir: tmp });
+            const warning = `Skipping config file at '${configPath}'. The directory is world-writable. To load this config, ` +
+                "run 'chmod o-w <path>' on the directory or set ZOWE_CONFIG_ALLOW_WORLD_WRITABLE=1.";
+            expect(config.untrustedConfigFiles[configPath]).toBe(warning);
+            expect(config.untrustedConfigFilesMessage).toBe(warning);
+            expect(config.findLayer(false, false).exists).toBe(false);
+            expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(warning);
+        });
+
+        it("should skip and report configs when directory permissions cannot be checked", async () => {
+            const configPath = path.join(tmp, "app.config.json");
+            files.set(configPath, "{}");
+            jest.spyOn(TrustedConfigManager, "isWorldWritable").mockImplementation(() => { throw new Error("Permission denied"); });
+            const config = await Config.load("app", { homeDir: cliHome, projectDir: tmp });
+            expect(config.untrustedConfigFiles).toEqual({
+                [configPath]: `Skipping config file at '${configPath}'. Directory permissions could not be verified. ` +
+                    "Check that the directory exists and that you can access it."
+            });
+            expect(config.findLayer(false, false).exists).toBe(false);
+            expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(expect.stringContaining(configPath));
+        });
+
+        it("should propagate a directory permission lookup failure", () => {
+            jest.mocked(fs.statSync).mockImplementation(() => { throw new Error("Permission denied"); });
+            expect(() => TrustedConfigManager.isWorldWritable(tmp)).toThrow("Permission denied");
+        });
+    });
+
     it.each(["app.config.json", "app.config.user.json"])("should not read a rejected %s during load or reload", async (file) => {
         const proj = path.join(tmp, "proj");
         const configPath = path.join(proj, file);
@@ -321,5 +403,36 @@ describe("TrustedConfigManager", () => {
         expect(config.findLayer(true, false).path).toBe("");
         expect(config.properties).toEqual(Config.empty());
         expect(readMock.mock.calls.some(([file]) => file === configPath || file === userConfigPath)).toBe(false);
+        expect(trustPromptFn).toHaveBeenCalledTimes(1);
+        const warning = (filePath: string) => `Skipping config file at '${filePath}'. The file is outside a trusted directory. ` +
+            `To load this config, add the directory to the 'trustedProjectDirs' array in '${settingsFile}' ` +
+            "or set ZOWE_CONFIG_ALLOW_UNTRUSTED_DIRS=1.";
+        expect(config.untrustedConfigFiles).toEqual({ [userConfigPath]: warning(userConfigPath), [configPath]: warning(configPath) });
+        expect(config.untrustedConfigFilesMessage).toBe(`${warning(userConfigPath)}\n${warning(configPath)}`);
+        for (const filePath of [userConfigPath, configPath]) {
+            expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(warning(filePath));
+        }
+        const snapshot = config.untrustedConfigFiles;
+        snapshot[userConfigPath] = "changed";
+        expect(config.untrustedConfigFiles[userConfigPath]).toBe(warning(userConfigPath));
+        files.delete(configPath);
+        files.delete(userConfigPath);
+        await config.reload(opts);
+        expect(config.untrustedConfigFiles).toEqual({});
+        expect(config.untrustedConfigFilesMessage).toBe("");
+    });
+
+    it("uses a command's trust callback only for that reload", async () => {
+        const proj = path.join(tmp, "proj");
+        const configPath = path.join(proj, "app.config.json");
+        files.set(configPath, "{}");
+        const opts = { homeDir: cliHome, projectDir: path.join(proj, "sub") };
+        const config = await Config.load("app", opts);
+        const trustPromptFn = jest.fn(async () => false);
+        await config.reload({ ...opts, trustPromptFn });
+        expect(trustPromptFn).toHaveBeenCalledWith(proj);
+        await config.reload(opts);
+        expect(trustPromptFn).toHaveBeenCalledTimes(1);
+        expect(config.untrustedConfigFiles[configPath]).toContain("The file is outside a trusted directory.");
     });
 });
