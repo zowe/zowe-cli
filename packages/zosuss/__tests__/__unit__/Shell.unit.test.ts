@@ -122,6 +122,16 @@ describe("Shell", () => {
         checkMockFunctionsWithCommand(command);
     });
 
+    it("Should reject with ImperativeError when conn.shell returns an error", async () => {
+        mockShell.mockImplementationOnce((callback) => {
+            setImmediate(() => callback(new Error("(SSH) Channel open failure")));
+        });
+
+        await expect(Shell.executeSsh(fakeSshSession, "commandtest", stdoutHandler))
+            .rejects.toThrow(`${ZosUssMessages.unexpected.message}:\n(SSH) Channel open failure`);
+        expect(mockClient.end).toHaveBeenCalledTimes(1);
+    });
+
     describe("SSH agent options", () => {
         const fakeSshSessionAgent = new SshSession({
             hostname: "localhost",
