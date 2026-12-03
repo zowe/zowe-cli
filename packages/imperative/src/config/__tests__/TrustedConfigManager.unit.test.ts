@@ -302,9 +302,12 @@ describe("TrustedConfigManager", () => {
             files.set(configPath, "{}");
             jest.mocked(fs.statSync).mockReturnValue({ mode: 0o777, isDirectory: () => true } as fs.Stats);
             const config = await Config.load("app", { homeDir: cliHome, projectDir: tmp });
-            expect(config.untrustedConfigFiles[configPath]).toContain("World-writable directory.");
+            const warning = `Skipping config file at '${configPath}'. The directory is world-writable. To load this config, ` +
+                "run 'chmod o-w <path>' on the directory or set ZOWE_CONFIG_ALLOW_WORLD_WRITABLE=1.";
+            expect(config.untrustedConfigFiles[configPath]).toBe(warning);
+            expect(config.untrustedConfigFilesMessage).toBe(warning);
             expect(config.findLayer(false, false).exists).toBe(false);
-            expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(expect.stringContaining("Remove world-write permission"));
+            expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(warning);
         });
 
         it("should skip and report configs when directory permissions cannot be checked", async () => {
@@ -313,7 +316,8 @@ describe("TrustedConfigManager", () => {
             jest.spyOn(TrustedConfigManager, "isWorldWritable").mockImplementation(() => { throw new Error("Permission denied"); });
             const config = await Config.load("app", { homeDir: cliHome, projectDir: tmp });
             expect(config.untrustedConfigFiles).toEqual({
-                [configPath]: expect.stringContaining("Directory permissions could not be verified.")
+                [configPath]: `Skipping config file at '${configPath}'. Directory permissions could not be verified. ` +
+                    "Check that the directory exists and that you can access it."
             });
             expect(config.findLayer(false, false).exists).toBe(false);
             expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(expect.stringContaining(configPath));
@@ -400,22 +404,17 @@ describe("TrustedConfigManager", () => {
         expect(config.properties).toEqual(Config.empty());
         expect(readMock.mock.calls.some(([file]) => file === configPath || file === userConfigPath)).toBe(false);
         expect(trustPromptFn).toHaveBeenCalledTimes(1);
-        expect(config.untrustedConfigFiles).toEqual({
-            [userConfigPath]: expect.stringContaining("Untrusted directory."),
-            [configPath]: expect.stringContaining("Untrusted directory.")
-        });
-        expect(config.untrustedConfigFilesMessage).toContain(configPath);
-        expect(config.untrustedConfigFilesMessage).toContain("Previous versions would have loaded");
-        expect(config.untrustedConfigFilesMessage).toContain(settingsFile);
-        expect(config.untrustedConfigFilesMessage).toContain(TrustedConfigManager.ENV_ALLOW_UNTRUSTED);
-        for (const filePath of [configPath, userConfigPath]) {
-            const warning = config.untrustedConfigFiles[filePath];
-            expect(warning).toContain("If you trust this directory");
-            expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(`Skipping project config '${filePath}': ${warning}`);
+        const warning = (filePath: string) => `Skipping config file at '${filePath}'. The file is outside a trusted directory. ` +
+            `To load this config, add the directory to the 'trustedProjectDirs' array in '${settingsFile}' ` +
+            "or set ZOWE_CONFIG_ALLOW_UNTRUSTED_DIRS=1.";
+        expect(config.untrustedConfigFiles).toEqual({ [userConfigPath]: warning(userConfigPath), [configPath]: warning(configPath) });
+        expect(config.untrustedConfigFilesMessage).toBe(`${warning(userConfigPath)}\n${warning(configPath)}`);
+        for (const filePath of [userConfigPath, configPath]) {
+            expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(warning(filePath));
         }
         const snapshot = config.untrustedConfigFiles;
         snapshot[userConfigPath] = "changed";
-        expect(config.untrustedConfigFiles[userConfigPath]).toContain("Untrusted directory.");
+        expect(config.untrustedConfigFiles[userConfigPath]).toBe(warning(userConfigPath));
         files.delete(configPath);
         files.delete(userConfigPath);
         await config.reload(opts);
@@ -434,6 +433,6 @@ describe("TrustedConfigManager", () => {
         expect(trustPromptFn).toHaveBeenCalledWith(proj);
         await config.reload(opts);
         expect(trustPromptFn).toHaveBeenCalledTimes(1);
-        expect(config.untrustedConfigFiles[configPath]).toContain("Untrusted directory.");
+        expect(config.untrustedConfigFiles[configPath]).toContain("The file is outside a trusted directory.");
     });
 });

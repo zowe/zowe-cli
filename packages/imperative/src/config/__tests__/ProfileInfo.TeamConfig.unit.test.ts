@@ -357,8 +357,8 @@ describe("TeamConfig ProfileInfo tests", () => {
 
             await profInfo.readProfilesFromDisk({ homeDir: teamProjDir, projectDir });
             expect(profInfo.untrustedConfigFiles).toEqual({
-                [path.join(projectDir, `${testAppNm}.config.user.json`)]: expect.stringContaining("Untrusted directory."),
-                [path.join(projectDir, `${testAppNm}.config.json`)]: expect.stringContaining("Untrusted directory.")
+                [path.join(projectDir, `${testAppNm}.config.user.json`)]: expect.stringContaining("The file is outside a trusted directory."),
+                [path.join(projectDir, `${testAppNm}.config.json`)]: expect.stringContaining("The file is outside a trusted directory.")
             });
 
             await profInfo.readProfilesFromDisk({ homeDir: teamProjDir, projectDir: false });

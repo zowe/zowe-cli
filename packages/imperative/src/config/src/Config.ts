@@ -107,13 +107,7 @@ export class Config {
 
     /** Diagnostic guidance for commands affected by skipped project configuration. */
     public get untrustedConfigFilesMessage(): string {
-        const files = Object.entries(this.mUntrustedConfigFiles);
-        if (files.length === 0) return "";
-        const details = files.map(([file, warning]) => `  ${file}: ${warning}`).join("\n");
-        return `The following project configuration files are being ignored and may affect this command:\n${details}\n` +
-            `Previous versions would have loaded these files. ` +
-            `For legacy behavior in CI pipelines, set ${TrustedConfigManager.ENV_ALLOW_UNTRUSTED}=true ` +
-            `and, only if needed, ${TrustedConfigManager.ENV_ALLOW_WORLD_WRITABLE}=true.`;
+        return Object.values(this.mUntrustedConfigFiles).join("\n");
     }
 
     /**
@@ -304,15 +298,16 @@ export class Config {
 
     // _______________________________________________________________________
     /**
-     * Return a warning if project config in this directory must be skipped.
+     * Return the reason and guidance if project config in this directory must be skipped.
      * Cache the decision for both project config layers.
      */
-    private async getTrustWarning(dir: string, trustPromptFn?: TrustPromptFn): Promise<string | undefined> {
+    private async getTrustWarningDetails(dir: string, trustPromptFn?: TrustPromptFn): Promise<string | undefined> {
         if (!this.mTrustWarnings.has(dir)) {
             let warning: string | undefined;
             try {
                 if (TrustedConfigManager.isWorldWritable(dir)) {
-                    warning = "World-writable directory. Remove world-write permission from the directory before loading this config.";
+                    warning = "The directory is world-writable. To load this config, run 'chmod o-w <path>' on the directory " +
+                        `or set ${TrustedConfigManager.ENV_ALLOW_WORLD_WRITABLE}=1.`;
                 }
             } catch (err) {
                 warning = "Directory permissions could not be verified. Check that the directory exists and that you can access it.";
@@ -320,8 +315,9 @@ export class Config {
             }
             if (warning == null && !await TrustedConfigManager.isDirTrusted(dir, this.mHomeDir, trustPromptFn,
                 typeof this.mProjectDir === "string" ? this.mProjectDir : undefined)) {
-                warning = `Untrusted directory. If you trust this directory, accept the interactive prompt or add its absolute path ` +
-                    `to "trustedProjectDirs" in '${path.join(this.mHomeDir, "settings", "imperative.json")}'.`;
+                const settingsFile = path.join(this.mHomeDir, "settings", "imperative.json");
+                warning = "The file is outside a trusted directory. To load this config, add the directory to the " +
+                    `'trustedProjectDirs' array in '${settingsFile}' or set ${TrustedConfigManager.ENV_ALLOW_UNTRUSTED}=1.`;
             }
             this.mTrustWarnings.set(dir, warning);
         }
@@ -353,10 +349,11 @@ export class Config {
                 while ((configPath = Config.search(file, { ignoreDirs: [this.mHomeDir], startDir })) != null) {
                     if (Object.hasOwn(this.mUntrustedConfigFiles, configPath)) return "";
                     const dir = path.dirname(configPath);
-                    const warning = await this.getTrustWarning(dir, trustPromptFn);
-                    if (warning == null) return configPath;
+                    const details = await this.getTrustWarningDetails(dir, trustPromptFn);
+                    if (details == null) return configPath;
+                    const warning = `Skipping config file at '${configPath}'. ${details}`;
                     this.mUntrustedConfigFiles[configPath] = warning;
-                    Logger.getImperativeLogger().warn(`Skipping project config '${configPath}': ${warning}`);
+                    Logger.getImperativeLogger().warn(warning);
                     rejected = true;
                     const parent = path.dirname(dir);
                     if (parent === dir) return "";
