@@ -25,6 +25,7 @@ export interface IConfigOpts {
 
     /**
      * Directory where project config files are located. Defaults to working directory.
+     * Trust checks apply to this directory and any parent directories searched.
      * Specify `false` to disable loading of project config files.
      */
     projectDir?: string | false;

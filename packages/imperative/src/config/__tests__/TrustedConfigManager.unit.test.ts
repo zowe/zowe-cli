@@ -50,10 +50,25 @@ describe("TrustedConfigManager", () => {
         await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome)).resolves.toBe(false);
     });
 
-    it("should trust cwd, start dir and home subdirectories", async () => {
-        await expect(TrustedConfigManager.isDirTrusted(process.cwd(), cliHome)).resolves.toBe(true);
-        await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome, undefined, tmp)).resolves.toBe(true);
-        await expect(TrustedConfigManager.isDirTrusted(path.join(fakeHome, "a"), cliHome)).resolves.toBe(true);
+    it.each([process.cwd(), fakeHome, path.join(fakeHome, "project")])("requires trust for %s", async dir => {
+        await expect(TrustedConfigManager.isDirTrusted(dir, cliHome)).resolves.toBe(false);
+        const prompt = jest.fn(async () => true);
+        await expect(TrustedConfigManager.isDirTrusted(dir, cliHome, prompt)).resolves.toBe(true);
+        expect(prompt).toHaveBeenCalledWith(dir);
+    });
+
+    it("checks trust in the current directory when used as either the default or explicit project directory", async () => {
+        const cwd = process.cwd();
+        const configPath = path.join(cwd, "app.config.json");
+        files.set(configPath, "{}");
+        const config = await Config.load("app", { homeDir: cliHome });
+        expect(config.untrustedConfigFiles[configPath]).toBeDefined();
+
+        const trustPromptFn = jest.fn(async () => true);
+        await config.reload({ projectDir: cwd, trustPromptFn });
+        expect(trustPromptFn).toHaveBeenCalledWith(cwd);
+        expect(config.findLayer(false, false).path).toBe(configPath);
+        expect(config.findLayer(false, false).exists).toBe(true);
     });
 
     it.each([
@@ -101,10 +116,6 @@ describe("TrustedConfigManager", () => {
         jest.mocked(fs.writeFileSync).mockImplementation(() => { throw new Error("Access denied"); });
         await expect(TrustedConfigManager.isDirTrusted(tmp, cliHome, () => true)).resolves.toBe(true);
         expect(Logger.getImperativeLogger().warn).toHaveBeenCalledWith(expect.stringContaining("could not be saved for future commands"));
-    });
-
-    it("should trust home subdirectories whose names start with two dots", async () => {
-        await expect(TrustedConfigManager.isDirTrusted(path.join(fakeHome, "..project"), cliHome)).resolves.toBe(true);
     });
 
     it.each(["null", "[]", "invalid JSON"])("should warn about malformed settings without overwriting them: %s", contents => {

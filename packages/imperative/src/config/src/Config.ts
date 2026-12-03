@@ -313,8 +313,7 @@ export class Config {
                 warning = "Directory permissions could not be verified. Check that the directory exists and that you can access it.";
                 Logger.getImperativeLogger().warn(`Unable to verify project config directory permissions for '${dir}': ${err.message}`);
             }
-            if (warning == null && !await TrustedConfigManager.isDirTrusted(dir, this.mHomeDir, trustPromptFn,
-                typeof this.mProjectDir === "string" ? this.mProjectDir : undefined)) {
+            if (warning == null && !await TrustedConfigManager.isDirTrusted(dir, this.mHomeDir, trustPromptFn)) {
                 const settingsFile = path.join(this.mHomeDir, "settings", "imperative.json");
                 warning = "The file is outside a trusted directory. To load this config, add the directory to the " +
                     `'trustedProjectDirs' array in '${settingsFile}' or set ${TrustedConfigManager.ENV_ALLOW_UNTRUSTED}=1.`;
@@ -345,8 +344,7 @@ export class Config {
             Logger.getImperativeLogger().warn(`Unable to verify project config directory permissions for '${dir}': ${err.message}`);
             return false;
         }
-        const startDir = typeof this.mProjectDir === "string" ? this.mProjectDir : undefined;
-        if (!TrustedConfigManager.isDirTrustedWithoutPrompt(dir, this.mHomeDir, startDir)) {
+        if (!TrustedConfigManager.isDirTrustedWithoutPrompt(dir, this.mHomeDir)) {
             Logger.getImperativeLogger().warn(`Skipping project config in untrusted directory: ${dir}`);
             return false;
         }

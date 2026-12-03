@@ -76,6 +76,10 @@ describe("TeamConfig ProfileInfo tests", () => {
     beforeEach(() => {
         // set our desired app home directory into the environment
         process.env[testEnvPrefix + "_CLI_HOME"] = teamProjDir;
+        jest.spyOn(TrustedConfigManager, "list").mockReturnValue([
+            teamProjDir, userTeamProjDir, teamHomeProjDir, largeTeamProjDir, nestedTeamProjDir,
+            nestedTeamProjDirEmptyBase, nestedTeamProjDirEmptyBaseProj
+        ]);
         // mock jsonfile.writeFileSync to avoid writing files to disk during testing
         writeFileSyncMock = jest.spyOn(jsonfile, "writeFileSync").mockImplementation();
     });

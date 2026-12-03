@@ -10,7 +10,6 @@
 */
 
 import * as fs from "fs";
-import * as os from "os";
 import * as path from "path";
 import { ImperativeError } from "../../error";
 import { Logger } from "../../logger";
@@ -48,17 +47,14 @@ export class TrustedConfigManager {
      * Check whether a directory may be used to load project config files.
      * A directory is trusted if any of the following holds:
      *  1. CI environment variable is nonempty and neither "false" nor "0", or ZOWE_CONFIG_ALLOW_UNTRUSTED_DIRS is "1" or "true"
-     *  2. It is the current working directory or the project directory chosen by the caller
-     *  3. It is inside the user's home directory
-     *  4. It is in the trusted directory list
-     *  5. The prompt function (if provided) returns or resolves to true
+     *  2. It is in the trusted directory list
+     *  3. The prompt function (if provided) returns or resolves to true
      * @param dirPath Directory to check
      * @param cliHome Zowe CLI home directory containing the settings folder
      * @param promptFn Optional callback to ask the user for trust
-     * @param startDir Project directory explicitly requested by the caller
      */
-    public static async isDirTrusted(dirPath: string, cliHome: string, promptFn?: TrustPromptFn, startDir?: string): Promise<boolean> {
-        if (this.isDirTrustedWithoutPrompt(dirPath, cliHome, startDir)) return true;
+    public static async isDirTrusted(dirPath: string, cliHome: string, promptFn?: TrustPromptFn): Promise<boolean> {
+        if (this.isDirTrustedWithoutPrompt(dirPath, cliHome)) return true;
         if (promptFn == null) return false;
         const target = this.normalize(dirPath);
         if (await promptFn(dirPath) !== true) return false;
@@ -72,21 +68,14 @@ export class TrustedConfigManager {
     }
 
     /**
-     * Same as {@link TrustedConfigManager.isDirTrusted} but checks only rules 1-4, so it never prompts
-     * and can be used from synchronous code.
+     * Check environment overrides and the trusted directory list synchronously.
      */
-    public static isDirTrustedWithoutPrompt(dirPath: string, cliHome: string, startDir?: string): boolean {
+    public static isDirTrustedWithoutPrompt(dirPath: string, cliHome: string): boolean {
         const allowEnv = process.env[this.ENV_ALLOW_UNTRUSTED]?.toLowerCase();
         const isCI = Boolean(process.env.CI && process.env.CI !== "false" && process.env.CI !== "0");
         if (isCI || allowEnv === "1" || allowEnv === "true") return true;
 
         const target = this.normalize(dirPath);
-        if (target === this.normalize(process.cwd())) return true;
-        if (startDir != null && target === this.normalize(startDir)) return true;
-
-        const rel = path.relative(this.normalize(os.homedir()), target);
-        if (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)) return true;
-
         return this.list(cliHome).some((d) => this.normalize(d) === target);
     }
 

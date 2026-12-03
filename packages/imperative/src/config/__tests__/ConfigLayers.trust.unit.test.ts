@@ -28,16 +28,14 @@ describe("Project layer trust after activation", () => {
     beforeEach(() => {
         tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "zowe-layer-trust-")));
         cliHome = path.join(tmp, "cliHome");
-        const fakeHome = path.join(tmp, "fakeHome");
         trustedDir = path.join(tmp, "work");
         untrustedDir = path.join(tmp, "elsewhere");
         // cliHome must exist because Config normalizes homeDir with realpath on Windows
-        for (const d of [cliHome, fakeHome, trustedDir, untrustedDir]) fs.mkdirSync(d);
-        // Keep the OS temp dir from counting as inside the real home directory
-        jest.spyOn(os, "homedir").mockReturnValue(fakeHome);
+        for (const d of [cliHome, trustedDir, untrustedDir]) fs.mkdirSync(d);
         delete process.env.CI;
         delete process.env[TrustedConfigManager.ENV_ALLOW_UNTRUSTED];
         delete process.env[TrustedConfigManager.ENV_ALLOW_WORLD_WRITABLE];
+        TrustedConfigManager.add(cliHome, trustedDir);
         fs.writeFileSync(path.join(untrustedDir, "app.config.json"), JSON.stringify(profiles));
     });
 
@@ -69,9 +67,7 @@ describe("Project layer trust after activation", () => {
     });
 
     it("should keep re-reading a directory that the prompt approved during discovery", async () => {
-        const sub = path.join(untrustedDir, "sub");
-        fs.mkdirSync(sub);
-        const config = await load({ projectDir: sub, trustPromptFn: async () => true });
+        const config = await load({ projectDir: untrustedDir, trustPromptFn: async () => true });
         expect(config.layerActive().exists).toBe(true);
         // The synchronous check must agree with the earlier prompt answer
         config.api.layers.read();

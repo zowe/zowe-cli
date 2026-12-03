@@ -221,6 +221,7 @@ describe("Config tests", () => {
             outsideDir = path.join(tempDir, "outside");
             fs.mkdirSync(projectDir);
             fs.mkdirSync(outsideDir);
+            jest.spyOn(TrustedConfigManager, "list").mockReturnValue([projectDir]);
             config = await Config.load(MY_APP, { projectDir, homeDir: outsideDir, noLoad: true });
             config.layerActive().properties.$schema = "./zowe.schema.json";
         });
