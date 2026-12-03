@@ -10,6 +10,7 @@ All notable changes to the Imperative package will be documented in this file.
   - In CI environments, the trusted directory check is skipped.
   - The current directory and any location inside the user's home directory are automatically trusted. Other trusted directories can be stored in the `trustedProjectDirs` setting of Zowe CLI's `~/.zowe/settings/imperative.json`.
   - Applications can prompt for directory trust with a synchronous or asynchronous `trustPromptFn` callback passed to either the `Config.load` or `ProfileInfo.readProfilesFromDisk` methods.
+- BugFix: Limited startup failure diagnostics to platform, architecture, and runtime versions. Command arguments and attached error reports are no longer included in the diagnostic dump. [#3032](https://github.com/zowe/zowe-cli/pull/3032)
 
 ## `8.44.0`
 
