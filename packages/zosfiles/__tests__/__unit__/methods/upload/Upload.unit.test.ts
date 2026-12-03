@@ -13,6 +13,7 @@ jest.mock("fs");
 
 import * as path from "path";
 import * as fs from "fs";
+import * as util from "util";
 
 import { ImperativeError, IO, Session, IHeaderContent } from "@zowe/imperative";
 import { ZosmfHeaders, ZosmfRestClient } from "@zowe/core-for-zowe-sdk";
@@ -2854,6 +2855,74 @@ describe("z/OS Files - Upload", () => {
                 expect(chtagSpy).toHaveBeenCalledWith(dummySession, `${dsName}/asciifile`, Tag.TEXT, "ISO8859-1", undefined, expectedTsoAcct,
                     expectedTsoProc);
             });
+        });
+    });
+
+    describe("uploadFile", () => {
+        let fileToUssFileSpy: jest.SpyInstance;
+
+        beforeEach(() => {
+            fileToUssFileSpy = jest.spyOn(Upload, "fileToUssFile").mockResolvedValue({
+                success: true,
+                commandResponse: "File uploaded successfully."
+            } as any);
+        });
+
+        afterEach(() => {
+            fileToUssFileSpy.mockRestore();
+        });
+
+        it("should return success and skipped message when fileShouldBeUploaded returns false without calling fileToUssFile", async () => {
+            const MockZosAttributes = jest.fn();
+            const attributesMock = new MockZosAttributes();
+            attributesMock.fileShouldBeUploaded = jest.fn().mockReturnValue(false);
+
+            const localFilePath = "path/to/local/file.txt";
+            const ussFilePath = "/path/to/uss/file.txt";
+
+            const result = await Upload.uploadFile(dummySession, localFilePath, ussFilePath, {
+                attributes: attributesMock
+            });
+
+            expect(result).toBeDefined();
+            expect(result.success).toBe(true);
+            expect(result.commandResponse).toBe(
+                util.format(ZosFilesMessages.ussFileUploadSkipped.message, localFilePath)
+            );
+            expect(attributesMock.fileShouldBeUploaded).toHaveBeenCalledWith(localFilePath);
+            expect(fileToUssFileSpy).not.toHaveBeenCalled();
+        });
+
+        it("should call fileToUssFile when fileShouldBeUploaded returns true", async () => {
+            const MockZosAttributes = jest.fn();
+            const attributesMock = new MockZosAttributes();
+            attributesMock.fileShouldBeUploaded = jest.fn().mockReturnValue(true);
+            attributesMock.getFileTransferMode = jest.fn().mockReturnValue(TransferMode.TEXT);
+            attributesMock.getRemoteEncoding = jest.fn().mockReturnValue("ISO8859-1");
+            attributesMock.getLocalEncoding = jest.fn().mockReturnValue("ISO8859-1");
+
+            const localFilePath = "path/to/local/file.txt";
+            const ussFilePath = "/path/to/uss/file.txt";
+
+            const result = await Upload.uploadFile(dummySession, localFilePath, ussFilePath, {
+                attributes: attributesMock
+            });
+
+            expect(result).toBeDefined();
+            expect(result.success).toBe(true);
+            expect(attributesMock.fileShouldBeUploaded).toHaveBeenCalledWith(localFilePath);
+            expect(fileToUssFileSpy).toHaveBeenCalledTimes(1);
+            expect(fileToUssFileSpy).toHaveBeenCalledWith(
+                dummySession,
+                localFilePath,
+                ussFilePath,
+                expect.objectContaining({
+                    binary: false,
+                    encoding: "ISO8859-1",
+                    localEncoding: "ISO8859-1",
+                    attributes: attributesMock
+                })
+            );
         });
     });
 });
