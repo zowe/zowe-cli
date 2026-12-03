@@ -58,6 +58,24 @@ export class TrustedConfigManager {
      * @param startDir Project directory explicitly requested by the caller
      */
     public static async isDirTrusted(dirPath: string, cliHome: string, promptFn?: TrustPromptFn, startDir?: string): Promise<boolean> {
+        if (this.isDirTrustedWithoutPrompt(dirPath, cliHome, startDir)) return true;
+        if (promptFn == null) return false;
+        const target = this.normalize(dirPath);
+        if (await promptFn(dirPath) !== true) return false;
+        try {
+            this.add(cliHome, target);
+        } catch (err) {
+            Logger.getImperativeLogger().warn(`Directory '${dirPath}' is trusted for this operation, ` +
+                `but could not be saved for future commands: ${err.message}`);
+        }
+        return true;
+    }
+
+    /**
+     * Same as {@link TrustedConfigManager.isDirTrusted} but checks only rules 1-4, so it never prompts
+     * and can be used from synchronous code.
+     */
+    public static isDirTrustedWithoutPrompt(dirPath: string, cliHome: string, startDir?: string): boolean {
         const allowEnv = process.env[this.ENV_ALLOW_UNTRUSTED]?.toLowerCase();
         const isCI = Boolean(process.env.CI && process.env.CI !== "false" && process.env.CI !== "0");
         if (isCI || allowEnv === "1" || allowEnv === "true") return true;
@@ -69,16 +87,7 @@ export class TrustedConfigManager {
         const rel = path.relative(this.normalize(os.homedir()), target);
         if (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)) return true;
 
-        if (this.list(cliHome).some((d) => this.normalize(d) === target)) return true;
-
-        if (promptFn == null || await promptFn(dirPath) !== true) return false;
-        try {
-            this.add(cliHome, target);
-        } catch (err) {
-            Logger.getImperativeLogger().warn(`Directory '${dirPath}' is trusted for this operation, ` +
-                `but could not be saved for future commands: ${err.message}`);
-        }
-        return true;
+        return this.list(cliHome).some((d) => this.normalize(d) === target);
     }
 
     /** List trusted directories, skipping relative paths and paths containing symbolic links with a warning. */

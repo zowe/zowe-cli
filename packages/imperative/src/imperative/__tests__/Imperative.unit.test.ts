@@ -20,7 +20,7 @@ import { ICommandDefinition } from "../../cmd/src/doc/ICommandDefinition";
 import * as yargs from "yargs";
 import { ImperativeError } from "../../error/src/ImperativeError";
 import * as fs from "fs";
-import { Censor } from "../../censor";
+import { format } from "util";
 
 describe("Imperative", () => {
     const loadImperative = () => {
@@ -188,25 +188,24 @@ describe("Imperative", () => {
             expect(mocks.OverridesLoader.load).toHaveBeenCalledWith(defaultConfig, { version: 10000, name: "sample", zoweVersion: "V99" });
         });
 
-        it("should censor process.argv before logging it", async () => {
-            jest.spyOn(mocks.Logger, "setLogInMemory")
-                .mockImplementationOnce(() => { throw new ImperativeError({ msg: "unknown error during Imperative.init" }); });
-            const loggerFatalMock = jest.fn();
-            mocks.Logger.getImperativeLogger.mockReturnValue({ fatal: loggerFatalMock } as any);
-            process.argv = [
-                "node",
-                "/usr/local/bin/zowe", "zosmf", "check", "status",
-                "--password", "zowe1234",
-                "--token-value", "abc.def.123"
-            ];
-            await expect(Imperative.init()).rejects.toThrow("Unexpected Error Encountered");
+        it("should log runtime details without command arguments or attached reports when a plugin fails", async () => {
+            const marker = "plugin-operand-9c41";
+            process.argv = ["node", "zowe", "--plugin-option", marker];
+            const failure = Object.assign(new Error(`Plugin failed for ${marker}`), {
+                report: JSON.stringify({ commandLine: process.argv })
+            });
+            mocks.OverridesLoader.load.mockRejectedValueOnce(failure);
+            const fatal = jest.fn();
+            mocks.Logger.getImperativeLogger.mockReturnValue({
+                ...mocks.Logger.getImperativeLogger(), fatal
+            });
 
-            const diagCall = loggerFatalMock.mock.calls.find(c => String(c[0]).startsWith("Diagnostic information"));
-            expect(diagCall).toBeDefined();
-            expect(diagCall[3]).toContain("--password " + Censor.CENSOR_RESPONSE);
-            expect(diagCall[3]).not.toContain("zowe1234");
-            expect(diagCall[3]).toContain("--token-value " + Censor.CENSOR_RESPONSE);
-            expect(diagCall[3]).not.toContain("abc.def.123");
+            await expect(Imperative.init()).rejects.toMatchObject({ details: { causeErrors: failure } });
+
+            const output = fatal.mock.calls.map(args => format(...args)).join("\n");
+            expect(output).toContain(process.versions.node);
+            expect(output).not.toContain("--plugin-option");
+            expect(output).not.toContain(marker);
         });
 
         describe("AppSettings", () => {
@@ -481,7 +480,7 @@ describe("Imperative", () => {
             const fakeErr = new Error("A fake error from setLogInMemory");
             (fakeErr as any).report = fakeDbgRpt;
 
-            // pick an early function so that test hacks do throw a different error before our fakeErr
+            // Fail before initialization can configure the logger.
             jest.spyOn(mocks.Logger, "setLogInMemory").mockImplementation(() => {
                 throw fakeErr;
             });
@@ -508,7 +507,7 @@ describe("Imperative", () => {
 
             const debugLogFilePath = join(fakeCliHome, "logs", "imperative_debug.log");
             expect(mocks.Logger.writeInMemoryMessages).toHaveBeenCalledWith(debugLogFilePath);
-            expect(writeFileSyncSpy).toHaveBeenCalledWith(debugLogFilePath, fakeDbgRpt);
+            expect(writeFileSyncSpy).not.toHaveBeenCalled();
         });
 
         it("should place debug log in user home directory after catching error when no logs dir exists", async () => {

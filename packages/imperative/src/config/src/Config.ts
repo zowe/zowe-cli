@@ -326,6 +326,35 @@ export class Config {
 
     // _______________________________________________________________________
     /**
+     * Check whether a layer may be read from or updated on disk. Global layers are always trusted.
+     * A project layer is trusted only if its directory is, however its path was chosen: during
+     * discovery or later by repointing it with `api.layers.activate`. This check never prompts.
+     * @internal
+     */
+    public isLayerTrusted(layer: IConfigLayer): boolean {
+        if (layer.global || !layer.path) return true;
+        const dir = path.dirname(layer.path);
+        // An entry without a warning records approval during discovery, including by prompt.
+        if (this.mTrustWarnings.has(dir) && this.mTrustWarnings.get(dir) == null) return true;
+        try {
+            if (TrustedConfigManager.isWorldWritable(dir)) {
+                Logger.getImperativeLogger().warn(`Skipping project config in world-writable directory: ${dir}`);
+                return false;
+            }
+        } catch (err) {
+            Logger.getImperativeLogger().warn(`Unable to verify project config directory permissions for '${dir}': ${err.message}`);
+            return false;
+        }
+        const startDir = typeof this.mProjectDir === "string" ? this.mProjectDir : undefined;
+        if (!TrustedConfigManager.isDirTrustedWithoutPrompt(dir, this.mHomeDir, startDir)) {
+            Logger.getImperativeLogger().warn(`Skipping project config in untrusted directory: ${dir}`);
+            return false;
+        }
+        return true;
+    }
+
+    // _______________________________________________________________________
+    /**
      * Get absolute file path for a config layer.
      * For project config files, We search up from our current directory and
      * ignore the Zowe hone directory (in case our current directory is under
@@ -498,25 +527,18 @@ export class Config {
      *        ignored (skipped) during the search.
      * @param opts.startDir Contains the name of the directory where the
      *        search should be started. Defaults to working directory.
-     * @param opts.isTrusted Optional callback to decide whether a directory
-     *        containing the file may be used. Untrusted directories are skipped.
+     * @returns The full path name to config file or null if not found.
      *
-     * @returns The full path name to a trusted config file, an empty string if
-     *          files were rejected and no trusted file was found, or null if no file was found.
+     * NOTE: This is a plain file finder and does not check whether the directory is trusted.
+     *       Trust checks are applied when project config layers are loaded.
      */
-    public static search(file: string, opts?: { ignoreDirs?: string[]; startDir?: string; isTrusted?: (dir: string) => boolean }): string {
+    public static search(file: string, opts?: { ignoreDirs?: string[]; startDir?: string }): string {
         opts = opts || {};
-        let rejected = false;
         const p = findUp.sync((directory: string) => {
             if (opts.ignoreDirs?.includes(directory)) return;
-            if (opts.isTrusted && fs.existsSync(path.join(directory, file)) && !opts.isTrusted(directory)) {
-                rejected = true;
-                return;
-            }
             return fs.existsSync(path.join(directory, file)) && directory;
         }, { cwd: opts.startDir, type: "directory" });
-        if (p) return path.join(p, file);
-        return rejected ? "" : null;
+        return p ? path.join(p, file) : null;
     }
 
     // _______________________________________________________________________

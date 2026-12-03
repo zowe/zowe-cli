@@ -36,7 +36,7 @@ export class ConfigLayers extends ConfigApi {
     public read(opts?: { user: boolean; global: boolean; ignoreErrors?: boolean}) {
         // Attempt to populate the layer
         const layer = opts ? this.mConfig.findLayer(opts.user, opts.global) : this.mConfig.layerActive();
-        if (fs.existsSync(layer.path)) {
+        if (fs.existsSync(layer.path) && this.mConfig.isLayerTrusted(layer)) {
             let fileContents: any;
             try {
                 fileContents = fs.readFileSync(layer.path);
