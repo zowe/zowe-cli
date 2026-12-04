@@ -86,6 +86,16 @@ export class ConfigLayers extends ConfigApi {
 
         // If fields are marked as secure
         const layer = opts ? this.mConfig.findLayer(opts.user, opts.global) : this.mConfig.layerActive();
+
+        // Never overwrite an existing project config file (or a symlink at that path) in an untrusted directory.
+        // Creating a new file is still allowed so that a config can be initialized in a new directory.
+        if (fs.lstatSync(layer.path, { throwIfNoEntry: false }) != null && !this.mConfig.isLayerTrusted(layer)) {
+            throw new ImperativeError({
+                msg: `Refusing to write "${layer.path}" because its directory is not trusted.`,
+                suppressDump: true
+            });
+        }
+
         // Typecasting because of this issue: https://github.com/kaelzhang/node-comment-json/issues/42
         const layerCloned = JSONC.parse(JSONC.stringify(layer, null, ConfigConstants.INDENT)) as any;
         // Write environment variable references to disk without changing the resolved values in memory

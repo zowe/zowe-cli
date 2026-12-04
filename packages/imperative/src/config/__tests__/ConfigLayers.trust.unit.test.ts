@@ -94,4 +94,42 @@ describe("Project layer trust after activation", () => {
         config.api.layers.activate(false, false, untrustedDir);
         expect(config.layerActive().exists).toBe(false);
     });
+
+    it("should refuse to overwrite an existing config in an untrusted directory", async () => {
+        const file = path.join(untrustedDir, "app.config.json");
+        const before = fs.readFileSync(file, "utf-8");
+        const config = await load();
+        config.api.layers.activate(false, false, untrustedDir);
+        expect(() => config.api.layers.write()).toThrow("not trusted");
+        expect(fs.readFileSync(file, "utf-8")).toBe(before);
+    });
+
+    it("should allow creating a new config in a directory that is not trusted yet", async () => {
+        const fresh = path.join(tmp, "fresh");
+        fs.mkdirSync(fresh);
+        const config = await load();
+        config.api.layers.activate(false, false, fresh);
+        config.api.layers.write();
+        expect(fs.existsSync(path.join(fresh, "app.config.json"))).toBe(true);
+    });
+
+    it("should overwrite an existing config in a trusted directory", async () => {
+        const file = path.join(trustedDir, "app.config.json");
+        fs.writeFileSync(file, JSON.stringify({ profiles: {}, defaults: {} }));
+        const config = await load();
+        config.api.layers.activate(false, false, trustedDir);
+        expect(() => config.api.layers.write()).not.toThrow();
+    });
+
+    (process.platform === "win32" ? it.skip : it)("should not follow a symlink config in an untrusted directory when writing", async () => {
+        const victim = path.join(tmp, "victim.txt");
+        fs.writeFileSync(victim, "keep me");
+        const linkDir = path.join(tmp, "linkdir");
+        fs.mkdirSync(linkDir);
+        fs.symlinkSync(victim, path.join(linkDir, "app.config.json"));
+        const config = await load();
+        config.api.layers.activate(false, false, linkDir);
+        expect(() => config.api.layers.write()).toThrow("not trusted");
+        expect(fs.readFileSync(victim, "utf-8")).toBe("keep me");
+    });
 });
