@@ -100,30 +100,32 @@ export default class SetHandler implements ICommandHandler {
     private async chooseDefaultLayer(params: IHandlerParameters, config: Config): Promise<{ user: boolean, global: boolean }> {
         const project = { user: false, global: false };
         const highest = config.layers.find((layer) => layer.exists);
-        if (highest == null || (!highest.user && !highest.global)) {
+        if (highest == null || !highest.user && !highest.global) {
             return project;
         }
         if (!process.stdin.isTTY || !process.stdout.isTTY) {
             return project;
         }
 
+        // Offer the project and global configs, plus user configs only if they exist
         const choices = [
-            { label: "Project config", user: false, global: false },
-            { label: "Project user config", user: true, global: false },
-            { label: "Global config", user: false, global: true },
-            { label: "Global user config", user: true, global: true }
+            { label: "Project config", user: false, global: false, always: true },
+            { label: "Project user config", user: true, global: false, always: false },
+            { label: "Global config", user: false, global: true, always: true },
+            { label: "Global user config", user: true, global: true, always: false }
         ].map((choice) => {
             const layer = config.layers.find((l) => l.user === choice.user && l.global === choice.global);
-            return { ...choice, description: `${choice.label} (${layer.path})${layer.exists ? "" : " [does not exist yet]"}` };
-        });
+            return { ...choice, layer, description: `${choice.label} (${layer.path})${layer.exists ? "" : " [does not exist yet]"}` };
+        }).filter((choice) => choice.always || choice.layer.exists);
+        const highestLabel = choices.find((choice) => choice.user === highest.user && choice.global === highest.global).label;
 
         const maxAttempts = 3;
-        const question = `A higher-priority config exists than the project config: ${highest.path}\n` +
+        const question = `The highest-priority existing config is the ${highestLabel.toLowerCase()} (${highest.path}).\n` +
             `Which config do you want to set the property in?\n` +
             choices.map((choice, idx) => `  ${idx + 1}) ${choice.description}${idx === 0 ? " [default]" : ""}`).join("\n") +
             `\nEnter a number [1]: `;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
-            const answer = ((await params.response.console.prompt(question)) ?? "").trim();
+            const answer = (await params.response.console.prompt(question) ?? "").trim();
             if (answer === "") {
                 return project;
             }

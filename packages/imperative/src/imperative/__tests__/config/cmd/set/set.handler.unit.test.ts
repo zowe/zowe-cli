@@ -342,15 +342,37 @@ describe("Configuration Set command handler", () => {
 
         it("should prompt and use the selected layer", async () => {
             setTty(true);
-            const { params, promptSpy } = await setup(ONLY_GLOBAL, {}, ["3"]);
+            const { params, promptSpy } = await setup(ONLY_GLOBAL, {}, ["2"]);
             await new SetHandler().process(params);
             expect(promptSpy).toHaveBeenCalledTimes(1);
             expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeGlobalPath);
         });
 
+        it("should only offer user layers that exist", async () => {
+            setTty(true);
+            const ctx = await setup(ONLY_GLOBAL, {}, [""]);
+            await new SetHandler().process(ctx.params);
+            const question: string = ctx.promptSpy.mock.calls[0][0];
+            expect(question).toContain("highest-priority existing config is the global config");
+            expect(question).toContain("1) Project config");
+            expect(question).toContain("2) Global config");
+            expect(question).not.toContain("user config");
+        });
+
+        it("should offer the project user config when it exists", async () => {
+            setTty(true);
+            const { params, promptSpy } = await setup([true, false, false, true], {}, ["2"]);
+            await new SetHandler().process(params);
+            const question: string = promptSpy.mock.calls[0][0];
+            expect(question).toContain("highest-priority existing config is the project user config");
+            expect(question).toContain("2) Project user config");
+            expect(question).toContain("3) Global config");
+            expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeProjUserPath);
+        });
+
         it("should re-prompt after an invalid selection", async () => {
             setTty(true);
-            const { params, promptSpy } = await setup(ONLY_GLOBAL, {}, ["9", "abc", "3"]);
+            const { params, promptSpy } = await setup(ONLY_GLOBAL, {}, ["9", "abc", "2"]);
             await new SetHandler().process(params);
             expect(promptSpy).toHaveBeenCalledTimes(3);
             expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeGlobalPath);

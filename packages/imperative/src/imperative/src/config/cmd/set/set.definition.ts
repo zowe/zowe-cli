@@ -18,7 +18,7 @@ export const setDefinition: ICommandDefinition = {
     handler: join(__dirname, "set.handler"),
     summary: "Set configuration property",
     description: "Create or update a configuration property. If neither --global-config nor --user-config is specified, the project config is used. " +
-        "If a higher-priority config exists (such as a user config) and the terminal is interactive, you are prompted to choose the config to use.",
+        "If the highest-priority existing config is not the project config and the terminal is interactive, you are prompted to choose the config to use.",
     positionals: [
         {
             name: "property",
