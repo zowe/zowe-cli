@@ -60,7 +60,7 @@ export default class SecureHandler implements ICommandHandler {
         }
 
         // Create the config, load the secure values, and activate the desired layer
-        config.api.layers.activateOrDefault(
+        config.api.layers.activate(
             params.arguments.userConfig,
             params.arguments.globalConfig
         );

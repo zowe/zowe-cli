@@ -464,12 +464,12 @@ describe("Configuration Secure command handler", () => {
         ); // Config
     });
 
-    it("should not secure anything if no configuration exists and no layer flags are passed", async () => {
+    it("should fail to secure the project configuration if there is no project configuration", async () => {
         const handler = new SecureHandler();
         const params = getIHandlerParametersObject();
 
-        params.arguments.userConfig = undefined;
-        params.arguments.globalConfig = undefined;
+        params.arguments.userConfig = false;
+        params.arguments.globalConfig = false;
 
         // Start doing fs mocks
         // And the prompting of the secure handler
@@ -485,7 +485,10 @@ describe("Configuration Secure command handler", () => {
 
         readFileSyncSpy.mockReturnValueOnce(JSON.stringify(eco));
         existsSyncSpy
-            .mockReturnValue(false); // No config exists
+            .mockReturnValueOnce(false)
+            .mockReturnValueOnce(false)
+            .mockReturnValueOnce(true)
+            .mockReturnValue(false); // Only the global user config exists
         writeFileSyncSpy.mockImplementation();
         searchSpy
             .mockReturnValueOnce(fakeProjUserPath)

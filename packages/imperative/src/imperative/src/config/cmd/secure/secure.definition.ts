@@ -21,15 +21,17 @@ export const secureDefinition: ICommandDefinition = {
     options: [
         {
             name: "global-config",
-            description: "Secure properties in global config. If neither --global-config nor --user-config is specified, the highest-priority existing config layer is used.",
+            description: "Secure properties in global config.",
             aliases: ["gc"],
-            type: "boolean"
+            type: "boolean",
+            defaultValue: false
         },
         {
             name: "user-config",
             description: "Secure properties in user config.",
             aliases: ["uc"],
-            type: "boolean"
+            type: "boolean",
+            defaultValue: false
         },
         {
             name: "prune",

@@ -408,68 +408,6 @@ describe("Config API tests", () => {
                 expect(writeFileSpy.mock.calls[0][1]).toContain("// line-comment");
             });
         });
-        describe("activateOrDefault", () => {
-            let config: Config;
-            const setExists = (...exists: boolean[]) => exists.forEach((e, i) => { config.mLayers[i].exists = e; });
-            const activeLayer = () => {
-                const { user, global } = config.layerActive();
-                return { user, global };
-            };
-            beforeEach(async () => {
-                jest.restoreAllMocks();
-                jest.spyOn(Config, "search").mockReturnValue(null);
-                jest.spyOn(ConfigSecure.prototype, "load").mockResolvedValue(undefined);
-                config = await Config.load(MY_APP, { noLoad: true });
-            });
-            it("should honor explicit flags even if a higher layer exists", () => {
-                setExists(true, true, true, true);
-                config.api.layers.activateOrDefault(false, true);
-                expect(activeLayer()).toEqual({ user: false, global: true });
-                config.api.layers.activateOrDefault(true, false);
-                expect(activeLayer()).toEqual({ user: true, global: false });
-            });
-            it("should treat explicit false flags as specified and not default to a higher layer", () => {
-                setExists(true, true, true, true);
-                config.api.layers.activateOrDefault(false, false);
-                expect(activeLayer()).toEqual({ user: false, global: false });
-                config.api.layers.activateOrDefault(false, undefined);
-                expect(activeLayer()).toEqual({ user: false, global: false });
-                config.api.layers.activateOrDefault(undefined, false);
-                expect(activeLayer()).toEqual({ user: false, global: false });
-            });
-            it("should treat an unspecified flag as false when the other is true", () => {
-                setExists(true, true, true, true);
-                config.api.layers.activateOrDefault(undefined, true);
-                expect(activeLayer()).toEqual({ user: false, global: true });
-                config.api.layers.activateOrDefault(true, undefined);
-                expect(activeLayer()).toEqual({ user: true, global: false });
-            });
-            it("should default to the project user layer when it exists", () => {
-                setExists(true, true, true, true);
-                config.api.layers.activateOrDefault(undefined, undefined);
-                expect(activeLayer()).toEqual({ user: true, global: false });
-            });
-            it("should default to the project layer when no project user layer exists", () => {
-                setExists(false, true, true, true);
-                config.api.layers.activateOrDefault(undefined, undefined);
-                expect(activeLayer()).toEqual({ user: false, global: false });
-            });
-            it("should default to the global user layer when no project layers exist", () => {
-                setExists(false, false, true, true);
-                config.api.layers.activateOrDefault(undefined, undefined);
-                expect(activeLayer()).toEqual({ user: true, global: true });
-            });
-            it("should default to the global layer when only it exists", () => {
-                setExists(false, false, false, true);
-                config.api.layers.activateOrDefault(undefined, undefined);
-                expect(activeLayer()).toEqual({ user: false, global: true });
-            });
-            it("should default to the project layer when no layers exist", () => {
-                setExists(false, false, false, false);
-                config.api.layers.activateOrDefault(undefined, undefined);
-                expect(activeLayer()).toEqual({ user: false, global: false });
-            });
-        });
         describe("activate", () => {
             const filePathProjectConfig = path.join(__dirname, "__resources__", "project.config.json");
             const filePathProjectUserConfig = path.join(__dirname, "__resources__", "project.config.user.json");

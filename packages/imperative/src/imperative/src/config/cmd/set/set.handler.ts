@@ -12,7 +12,7 @@
 import * as JSONC from "comment-json";
 import { Censor } from "../../../../../censor";
 import { ICommandHandler, IHandlerParameters } from "../../../../../cmd";
-import { ConfigSchema } from "../../../../../config";
+import { Config, ConfigSchema } from "../../../../../config";
 import { ConfigUtils } from "../../../../../config/src/ConfigUtils";
 import { ImperativeError } from "../../../../../error";
 import { ImperativeConfig } from "../../../../../utilities";
@@ -30,7 +30,12 @@ export default class SetHandler implements ICommandHandler {
 
         // Create the config, load the secure values, and activate the desired layer
         const config = ImperativeConfig.instance.config;
-        config.api.layers.activateOrDefault(params.arguments.userConfig, params.arguments.globalConfig);
+        let userConfig: boolean = params.arguments.userConfig;
+        let globalConfig: boolean = params.arguments.globalConfig;
+        if (userConfig == null && globalConfig == null) {
+            ({ user: userConfig, global: globalConfig } = await this.chooseDefaultLayer(params, config));
+        }
+        config.api.layers.activate(userConfig ?? false, globalConfig ?? false);
 
         // Store the value securely if --secure was passed or the property name is in secure array
         let secure = params.arguments.secure;
@@ -79,5 +84,58 @@ export default class SetHandler implements ICommandHandler {
         config.set(params.arguments.property, value, { secure });
 
         await config.save();
+    }
+
+    /**
+     * Choose the layer to use when neither --user-config nor --global-config was specified.
+     * Defaults to the project config. If the highest-priority existing layer is something other
+     * than the project config, the choice is ambiguous, so an interactive terminal user is asked
+     * which layer to use (with the project config as the default). Without an interactive
+     * terminal, the project config is used without prompting.
+     *
+     * @param params Parameters supplied by yargs
+     * @param config The loaded config
+     * @returns The user and global flags that identify the layer to activate
+     */
+    private async chooseDefaultLayer(params: IHandlerParameters, config: Config): Promise<{ user: boolean, global: boolean }> {
+        const project = { user: false, global: false };
+        const highest = config.layers.find((layer) => layer.exists);
+        if (highest == null || (!highest.user && !highest.global)) {
+            return project;
+        }
+        if (!process.stdin.isTTY || !process.stdout.isTTY) {
+            return project;
+        }
+
+        const choices = [
+            { label: "Project config", user: false, global: false },
+            { label: "Project user config", user: true, global: false },
+            { label: "Global config", user: false, global: true },
+            { label: "Global user config", user: true, global: true }
+        ].map((choice) => {
+            const layer = config.layers.find((l) => l.user === choice.user && l.global === choice.global);
+            return { ...choice, description: `${choice.label} (${layer.path})${layer.exists ? "" : " [does not exist yet]"}` };
+        });
+
+        const maxAttempts = 3;
+        const question = `A higher-priority config exists than the project config: ${highest.path}\n` +
+            `Which config do you want to set the property in?\n` +
+            choices.map((choice, idx) => `  ${idx + 1}) ${choice.description}${idx === 0 ? " [default]" : ""}`).join("\n") +
+            `\nEnter a number [1]: `;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            const answer = ((await params.response.console.prompt(question)) ?? "").trim();
+            if (answer === "") {
+                return project;
+            }
+            const selected = choices[Number(answer) - 1];
+            if (/^\d+$/.test(answer) && selected != null) {
+                return { user: selected.user, global: selected.global };
+            }
+            params.response.console.log(`Invalid selection '${answer}'.`);
+        }
+        throw new ImperativeError({
+            msg: "No valid config layer was selected.",
+            additionalDetails: "Specify --user-config and/or --global-config to choose the layer."
+        });
     }
 }

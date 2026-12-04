@@ -27,15 +27,17 @@ export const editDefinition: ICommandDefinition = {
     options: [
         {
             name: "global-config",
-            description: "Target the global config files. If neither --global-config nor --user-config is specified, the highest-priority existing config layer is used.",
+            description: "Target the global config files.",
             aliases: ["gc"],
-            type: "boolean"
+            type: "boolean",
+            defaultValue: false
         },
         {
             name: "user-config",
             description: "Target the user config files.",
             aliases: ["uc"],
-            type: "boolean"
+            type: "boolean",
+            defaultValue: false
         },
         {
             name: "editor",

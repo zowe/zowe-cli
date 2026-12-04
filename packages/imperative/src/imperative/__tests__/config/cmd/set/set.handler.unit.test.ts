@@ -244,39 +244,124 @@ describe("Configuration Set command handler", () => {
         });
     });
 
-    it("should use the highest existing config layer (global) when no layer flags are passed", async () => {
-        const handler = new SetHandler();
-        const params = getIHandlerParametersObject();
+    describe("default layer selection", () => {
+        const originalStdinTty = process.stdin.isTTY;
+        const originalStdoutTty = process.stdout.isTTY;
+        const setTty = (isTty: boolean) => {
+            Object.defineProperty(process.stdin, "isTTY", { value: isTty, configurable: true });
+            Object.defineProperty(process.stdout, "isTTY", { value: isTty, configurable: true });
+        };
 
-        params.arguments.userConfig = undefined;
-        params.arguments.globalConfig = undefined;
-        params.arguments.secure = false;
-        params.arguments.property = "profiles.global_base.properties.testProperty";
-        params.arguments.value = "aTestProperty";
+        // existsPattern lists which of [project user, project, global user, global] exist
+        const setup = async (existsPattern: boolean[], flags: { user?: boolean, global?: boolean } = {}, answers: string[] = []) => {
+            const params = getIHandlerParametersObject();
+            params.arguments.userConfig = flags.user;
+            params.arguments.globalConfig = flags.global;
+            params.arguments.secure = false;
+            params.arguments.property = "profiles.global_base.properties.testProperty";
+            params.arguments.value = "aTestProperty";
+            const promptSpy = jest.fn();
+            answers.forEach((answer) => promptSpy.mockResolvedValueOnce(answer));
+            (params.response.console as any).prompt = promptSpy;
 
-        keytarGetPasswordSpy.mockReturnValue(fakeSecureData);
-        keytarSetPasswordSpy.mockImplementation();
-        keytarDeletePasswordSpy.mockImplementation();
-        readFileSyncSpy = jest.spyOn(fs, "readFileSync");
-        writeFileSyncSpy = jest.spyOn(fs, "writeFileSync");
-        existsSyncSpy = jest.spyOn(fs, "existsSync");
+            keytarGetPasswordSpy.mockReturnValue(fakeSecureData);
+            keytarSetPasswordSpy.mockImplementation();
+            keytarDeletePasswordSpy.mockImplementation();
+            readFileSyncSpy = jest.spyOn(fs, "readFileSync");
+            writeFileSyncSpy = jest.spyOn(fs, "writeFileSync");
+            existsSyncSpy = jest.spyOn(fs, "existsSync");
 
-        const eco = lodash.cloneDeep(expectedGlobalConfigObject);
-        eco.$schema = "./fakeapp.schema.json";
+            const eco = lodash.cloneDeep(expectedGlobalConfigObject);
+            eco.$schema = "./fakeapp.schema.json";
+            existsPattern.filter(Boolean).forEach(() => readFileSyncSpy.mockReturnValueOnce(JSON.stringify(eco)));
+            existsPattern.forEach((exists) => existsSyncSpy.mockReturnValueOnce(exists));
+            existsSyncSpy.mockReturnValue(false);
+            writeFileSyncSpy.mockImplementation();
+            searchSpy.mockReturnValueOnce(fakeProjUserPath).mockReturnValueOnce(fakeProjPath);
 
-        readFileSyncSpy.mockReturnValueOnce(JSON.stringify(eco));
-        existsSyncSpy.mockReturnValueOnce(false).mockReturnValueOnce(false).mockReturnValueOnce(false)
-            .mockReturnValueOnce(true).mockReturnValue(false); // Only the global config exists
-        writeFileSyncSpy.mockImplementation();
-        searchSpy.mockReturnValueOnce(fakeProjUserPath).mockReturnValueOnce(fakeProjPath); // Project paths resolve but files don't exist
+            await setupConfigToLoad(undefined, configOpts);
+            writeFileSyncSpy.mockClear();
+            return { params, promptSpy };
+        };
+        const ONLY_GLOBAL = [false, false, false, true];
 
-        await setupConfigToLoad(undefined, configOpts);
-        writeFileSyncSpy.mockClear();
+        afterEach(() => {
+            Object.defineProperty(process.stdin, "isTTY", { value: originalStdinTty, configurable: true });
+            Object.defineProperty(process.stdout, "isTTY", { value: originalStdoutTty, configurable: true });
+        });
 
-        await handler.process(params);
+        it("should use the project config without prompting when there is no interactive terminal", async () => {
+            setTty(false);
+            const { params, promptSpy } = await setup(ONLY_GLOBAL);
+            await new SetHandler().process(params);
+            expect(promptSpy).not.toHaveBeenCalled();
+            expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeProjPath);
+        });
 
-        expect(writeFileSyncSpy).toHaveBeenCalledTimes(1);
-        expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeGlobalPath);
+        it("should use the project config without prompting when no config exists", async () => {
+            setTty(true);
+            const { params, promptSpy } = await setup([false, false, false, false]);
+            await new SetHandler().process(params);
+            expect(promptSpy).not.toHaveBeenCalled();
+            expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeProjPath);
+        });
+
+        it("should use the project config without prompting when the project config is the highest layer", async () => {
+            setTty(true);
+            const { params, promptSpy } = await setup([false, true, false, true]);
+            await new SetHandler().process(params);
+            expect(promptSpy).not.toHaveBeenCalled();
+            expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeProjPath);
+        });
+
+        it("should not prompt when a layer flag is specified", async () => {
+            setTty(true);
+            const { params, promptSpy } = await setup(ONLY_GLOBAL, { global: true });
+            await new SetHandler().process(params);
+            expect(promptSpy).not.toHaveBeenCalled();
+            expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeGlobalPath);
+        });
+
+        it("should not prompt when a layer flag is explicitly false", async () => {
+            setTty(true);
+            const { params, promptSpy } = await setup(ONLY_GLOBAL, { user: false });
+            await new SetHandler().process(params);
+            expect(promptSpy).not.toHaveBeenCalled();
+            expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeProjPath);
+        });
+
+        it("should prompt and default to the project config when the highest layer is not the project config", async () => {
+            setTty(true);
+            const { params, promptSpy } = await setup(ONLY_GLOBAL, {}, [""]);
+            await new SetHandler().process(params);
+            expect(promptSpy).toHaveBeenCalledTimes(1);
+            expect(promptSpy.mock.calls[0][0]).toContain("1) Project config");
+            expect(promptSpy.mock.calls[0][0]).toContain("[default]");
+            expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeProjPath);
+        });
+
+        it("should prompt and use the selected layer", async () => {
+            setTty(true);
+            const { params, promptSpy } = await setup(ONLY_GLOBAL, {}, ["3"]);
+            await new SetHandler().process(params);
+            expect(promptSpy).toHaveBeenCalledTimes(1);
+            expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeGlobalPath);
+        });
+
+        it("should re-prompt after an invalid selection", async () => {
+            setTty(true);
+            const { params, promptSpy } = await setup(ONLY_GLOBAL, {}, ["9", "abc", "3"]);
+            await new SetHandler().process(params);
+            expect(promptSpy).toHaveBeenCalledTimes(3);
+            expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeGlobalPath);
+        });
+
+        it("should fail after repeated invalid selections", async () => {
+            setTty(true);
+            const { params } = await setup(ONLY_GLOBAL, {}, ["9", "9", "9"]);
+            await expect(new SetHandler().process(params)).rejects.toThrow("No valid config layer was selected.");
+            expect(writeFileSyncSpy).not.toHaveBeenCalled();
+        });
     });
 
     it("should secure a property and add it to the project user configuration", async () => {
