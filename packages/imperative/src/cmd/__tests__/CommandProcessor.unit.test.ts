@@ -2536,6 +2536,8 @@ describe("Command Processor", () => {
     describe("project config trust at command time", () => {
         const configPath = "/project/zowe.config.json";
         const warning = `Skipped ${configPath}`;
+        const question = "Trust project configuration in '/project' for current and future use " +
+            "across Zowe components? [y/N] ";
         const stdinTTY = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
         const stdoutTTY = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
         let config: Config;
@@ -2587,7 +2589,7 @@ describe("Command Processor", () => {
                 expect(result.error).toBeUndefined();
                 expect(result.stderr.toString()).toBe(trusted ? "" : `Warning: ${warning}\n`);
                 expect(process.stderr.write).not.toHaveBeenCalled();
-                expect(readPrompt).toHaveBeenCalledWith(expect.stringContaining("/project"), undefined);
+                expect(readPrompt).toHaveBeenCalledWith(question, undefined);
             }
         );
 
@@ -2617,7 +2619,7 @@ describe("Command Processor", () => {
                 .invoke({ arguments: { _: [], $0: "", valid: true }, responseFormat: "json" });
             expect(result.success).toBe(true);
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(JSON.parse(socket.write.mock.calls[0][0].trim())).toEqual({ prompt: expect.stringContaining("/project") });
+            expect(JSON.parse(socket.write.mock.calls[0][0].trim())).toEqual({ prompt: question });
         });
 
         it("reloads without a prompt for non-interactive daemon clients", async () => {

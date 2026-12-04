@@ -1004,7 +1004,8 @@ export class CommandProcessor {
     private static async promptForConfigTrust(response: CommandResponse, dir: string): Promise<boolean> {
         try {
             const answer = await response.console.prompt(
-                `Trust project configuration in '${dir}' for this and future commands? [y/N] `
+                `Trust project configuration in '${dir}' for current and future use ` +
+                "across Zowe components? [y/N] "
             );
             const reply = answer?.trim().toLowerCase();
             return reply === "y" || reply === "yes";
