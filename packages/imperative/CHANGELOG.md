@@ -4,7 +4,7 @@ All notable changes to the Imperative package will be documented in this file.
 
 ## Recent Changes
 
-- BugFix: Updated `zowe config set` to refuse to store a sensitive property (such as `password` or `tokenValue`) in plain text unless `--no-secure` is specified. Use `--secure` to store the value securely.
+- BugFix: Updated `zowe config set` to refuse to store a sensitive property (such as `password` or `tokenValue`) in plain text unless `--no-secure` is specified, or unless no credential manager is enabled. Use `--secure` to store the value securely.
 - Enhancement: Updated `zowe config set`, `zowe config edit`, and `zowe config secure` to target the highest-priority existing config layer (project user, project, global user, then global) when neither `--user-config` nor `--global-config` is specified. If no config exists, project config is used.
 - BugFix: Limited startup failure diagnostics to platform, architecture, and runtime versions. Command arguments and attached error reports are no longer included in the diagnostic dump. [#3032](https://github.com/zowe/zowe-cli/pull/3032)
 

@@ -54,7 +54,7 @@ export const setDefinition: ICommandDefinition = {
             name: "secure",
             description: "Store the property value securely. " +
                 "If omitted, any property named in the secure array of the config file will be saved securely. " +
-                "Sensitive properties, such as password or tokenValue, cannot be stored in plain text unless you specify --no-secure.",
+                "Sensitive properties, such as password or tokenValue, cannot be stored in plain text unless you specify --no-secure or no credential manager is enabled.",
             type: "boolean"
         }
     ],

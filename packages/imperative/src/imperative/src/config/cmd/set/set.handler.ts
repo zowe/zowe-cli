@@ -38,8 +38,9 @@ export default class SetHandler implements ICommandHandler {
             secure = config.api.secure.secureFields().includes(params.arguments.property);
         }
 
-        // Refuse to store a sensitive property (e.g. password) in plain text unless the user explicitly opts out
-        if (!secure && params.arguments.secure !== false) {
+        // Refuse to store a sensitive property (e.g. password) in plain text unless the user explicitly opts out.
+        // If no credential manager is enabled, secure storage is unavailable, so plain text is the only option.
+        if (!secure && params.arguments.secure !== false && !config.api.secure.loadFailed) {
             const propName = params.arguments.property.split(".").pop();
             if (Censor.isSecureValue(propName) || Censor.isSpecialValue(params.arguments.property)) {
                 throw new ImperativeError({

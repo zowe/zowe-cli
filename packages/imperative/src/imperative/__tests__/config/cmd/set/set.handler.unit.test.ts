@@ -223,6 +223,13 @@ describe("Configuration Set command handler", () => {
             expect(writeFileSyncSpy).not.toHaveBeenCalled();
         });
 
+        it("should store a sensitive property in plain text when no credential manager is enabled", async () => {
+            const params = await setup(undefined);
+            jest.spyOn(ImperativeConfig.instance.config.api.secure, "loadFailed", "get").mockReturnValue(true);
+            await new SetHandler().process(params);
+            expect(writeFileSyncSpy).toHaveBeenCalledTimes(1);
+        });
+
         it("should store a sensitive property in plain text when --no-secure is passed", async () => {
             const params = await setup(false);
             await new SetHandler().process(params);
