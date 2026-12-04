@@ -18,6 +18,7 @@ import { ISettingsFilePersistence } from "./persistance/ISettingsFilePersistence
 import { JSONSettingsFilePersistence } from "./persistance/JSONSettingsFilePersistence";
 import { IO } from "../../io";
 import { ImperativeError } from "../../error";
+import { ConfigUtils } from "../../config/src/ConfigUtils";
 
 type SettingValue = string | number | boolean | Record<string, unknown>;
 
@@ -134,6 +135,7 @@ export class AppSettings {
      */
     public set(namespace: keyof ISettingsFile, key: string, value: SettingValue): void {
         try {
+            this.assertSafeSettingKey(`${namespace}.${key}`);
             const latest = this.readLatestSettings();
             let namespaceObj = latest[namespace];
             if (namespaceObj == null || typeof namespaceObj !== "object") {
@@ -166,6 +168,7 @@ export class AppSettings {
      * @param key Name of a setting option to set
      */
     public get(namespace: keyof ISettingsFile, key: string): SettingValue {
+        this.assertSafeSettingKey(`${namespace}.${key}`);
         const namespaceObj = this.settings[namespace];
         if (namespaceObj && typeof namespaceObj === "object") {
             return (namespaceObj as Record<string, SettingValue>)[key];
@@ -200,5 +203,14 @@ export class AppSettings {
             throw new ImperativeError({msg: "Settings must be a JSON object"});
         }
         return cloneDeep(settings);
+    }
+
+    private assertSafeSettingKey(key: string): void {
+        if (ConfigUtils.hasUnsafeOrEmptyProperty(key)) {
+            throw new ImperativeError({
+                msg: `Invalid setting key '${key}': cannot use the reserved property names ` +
+                    `${ConfigUtils.UNSAFE_PROP_NAMES.join(", ")}.`
+            });
+        }
     }
 }
