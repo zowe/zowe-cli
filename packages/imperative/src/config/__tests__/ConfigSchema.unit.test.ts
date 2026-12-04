@@ -345,6 +345,7 @@ describe("Config Schema", () => {
                 setSchema: spyConfigSetSchema,
                 getSchemaInfo: spyConfigGetSchemaInfo,
                 layerExists: spyConfigLayersExists,
+                isLayerTrusted: jest.fn().mockReturnValue(true),
                 findLayer: jest.fn().mockReturnValue(fakeLayer),
             },
         };
