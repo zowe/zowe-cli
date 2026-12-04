@@ -34,17 +34,15 @@ export const setDefinition: ICommandDefinition = {
     options: [
         {
             name: "global-config",
-            description: "Set the property in global config.",
+            description: "Set the property in global config. If neither --global-config nor --user-config is specified, the highest-priority existing config layer is used.",
             aliases: ["gc"],
-            type: "boolean",
-            defaultValue: false
+            type: "boolean"
         },
         {
             name: "user-config",
             description: "Set the property in user config.",
             aliases: ["uc"],
-            type: "boolean",
-            defaultValue: false
+            type: "boolean"
         },
         {
             name: "json",
@@ -55,7 +53,8 @@ export const setDefinition: ICommandDefinition = {
         {
             name: "secure",
             description: "Store the property value securely. " +
-                "If omitted, any property named in the secure array of the config file will be saved securely.",
+                "If omitted, any property named in the secure array of the config file will be saved securely. " +
+                "Sensitive properties, such as password or tokenValue, cannot be stored in plain text unless you specify --no-secure.",
             type: "boolean"
         }
     ],

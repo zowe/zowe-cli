@@ -131,6 +131,28 @@ export class ConfigLayers extends ConfigApi {
 
     // _______________________________________________________________________
     /**
+     * Select the active layer, defaulting to the highest-priority layer that exists.
+     * If either flag is specified (not null or undefined), this behaves like `activate`, where
+     * an unspecified flag is treated as false. If both are unspecified, the first existing layer
+     * (project user, project, global user, then global) is activated. If no layer exists,
+     * the project layer is activated, which preserves the historical default.
+     *
+     * Note that an explicit `false` counts as specified.
+     *
+     * @param user True if you want the user layer.
+     * @param global True if you want the global layer.
+     */
+    public activateOrDefault(user?: boolean, global?: boolean) {
+        if (user == null && global == null) {
+            const highest = this.mConfig.mLayers.find((layer) => layer.exists);
+            user = highest?.user;
+            global = highest?.global;
+        }
+        this.activate(user ?? false, global ?? false);
+    }
+
+    // _______________________________________________________________________
+    /**
      * Gets a json object that represents the currently active layer.
      *
      * @returns The json object

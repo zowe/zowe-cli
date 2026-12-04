@@ -51,7 +51,7 @@ describe("Configuration Edit command handler", () => {
             config: {
                 api: {
                     layers: {
-                        activate: jest.fn(),
+                        activateOrDefault: jest.fn(),
                         get: mockConfigGetLayer
                     }
                 }

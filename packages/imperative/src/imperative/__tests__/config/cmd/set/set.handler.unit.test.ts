@@ -187,6 +187,91 @@ describe("Configuration Set command handler", () => {
         expect(writeFileSyncSpy).toHaveBeenNthCalledWith(1, fakeProjPath, JSON.stringify(compObj, null, 4)); // Config
     });
 
+    describe("sensitive properties", () => {
+        const setup = async (secure: boolean | undefined) => {
+            const params = getIHandlerParametersObject();
+            params.arguments.userConfig = undefined;
+            params.arguments.globalConfig = undefined;
+            params.arguments.secure = secure;
+            params.arguments.property = "profiles.project_base.properties.password";
+            params.arguments.value = "aPassword";
+
+            keytarGetPasswordSpy.mockReturnValue(fakeSecureData);
+            keytarSetPasswordSpy.mockImplementation();
+            keytarDeletePasswordSpy.mockImplementation();
+            readFileSyncSpy = jest.spyOn(fs, "readFileSync");
+            writeFileSyncSpy = jest.spyOn(fs, "writeFileSync");
+            existsSyncSpy = jest.spyOn(fs, "existsSync");
+
+            const eco = lodash.cloneDeep(expectedProjectConfigObject);
+            eco.$schema = "./fakeapp.schema.json";
+            // Make the password a plain text property so that it would not be secured by default
+            eco.profiles.project_base.secure = [];
+            readFileSyncSpy.mockReturnValueOnce(JSON.stringify(eco));
+            existsSyncSpy.mockReturnValueOnce(false).mockReturnValueOnce(true).mockReturnValue(false); // Only the project config exists
+            writeFileSyncSpy.mockImplementation();
+            searchSpy.mockReturnValueOnce(fakeProjUserPath).mockReturnValueOnce(fakeProjPath);
+
+            await setupConfigToLoad(undefined, configOpts);
+            writeFileSyncSpy.mockClear();
+            return params;
+        };
+
+        it("should refuse to store a sensitive property in plain text by default", async () => {
+            const params = await setup(undefined);
+            await expect(new SetHandler().process(params)).rejects.toThrow(/sensitive and would be stored in plain text/);
+            expect(writeFileSyncSpy).not.toHaveBeenCalled();
+        });
+
+        it("should store a sensitive property in plain text when --no-secure is passed", async () => {
+            const params = await setup(false);
+            await new SetHandler().process(params);
+            expect(writeFileSyncSpy).toHaveBeenCalledTimes(1);
+        });
+
+        it("should store a sensitive property securely when --secure is passed", async () => {
+            const params = await setup(true);
+            await new SetHandler().process(params);
+            expect(writeFileSyncSpy).toHaveBeenCalledTimes(1);
+            expect(writeFileSyncSpy.mock.calls[0][1]).not.toContain("aPassword");
+        });
+    });
+
+    it("should use the highest existing config layer (global) when no layer flags are passed", async () => {
+        const handler = new SetHandler();
+        const params = getIHandlerParametersObject();
+
+        params.arguments.userConfig = undefined;
+        params.arguments.globalConfig = undefined;
+        params.arguments.secure = false;
+        params.arguments.property = "profiles.global_base.properties.testProperty";
+        params.arguments.value = "aTestProperty";
+
+        keytarGetPasswordSpy.mockReturnValue(fakeSecureData);
+        keytarSetPasswordSpy.mockImplementation();
+        keytarDeletePasswordSpy.mockImplementation();
+        readFileSyncSpy = jest.spyOn(fs, "readFileSync");
+        writeFileSyncSpy = jest.spyOn(fs, "writeFileSync");
+        existsSyncSpy = jest.spyOn(fs, "existsSync");
+
+        const eco = lodash.cloneDeep(expectedGlobalConfigObject);
+        eco.$schema = "./fakeapp.schema.json";
+
+        readFileSyncSpy.mockReturnValueOnce(JSON.stringify(eco));
+        existsSyncSpy.mockReturnValueOnce(false).mockReturnValueOnce(false).mockReturnValueOnce(false)
+            .mockReturnValueOnce(true).mockReturnValue(false); // Only the global config exists
+        writeFileSyncSpy.mockImplementation();
+        searchSpy.mockReturnValueOnce(fakeProjUserPath).mockReturnValueOnce(fakeProjPath); // Project paths resolve but files don't exist
+
+        await setupConfigToLoad(undefined, configOpts);
+        writeFileSyncSpy.mockClear();
+
+        await handler.process(params);
+
+        expect(writeFileSyncSpy).toHaveBeenCalledTimes(1);
+        expect(writeFileSyncSpy.mock.calls[0][0]).toBe(fakeGlobalPath);
+    });
+
     it("should secure a property and add it to the project user configuration", async () => {
         const handler = new SetHandler();
         const params = getIHandlerParametersObject();
