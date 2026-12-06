@@ -2,6 +2,10 @@
 
 All notable changes to the Zowe z/OS files SDK package will be documented in this file.
 
+## Recent Changes
+
+- BugFix: Corrected the description of the `List.dataSet` method and heading of the `Download.allMembers` example in the README.md [#3024](https://github.com/zowe/zowe-cli/issues/3024)
+
 ## `8.44.0`
 
 - Enhancement: Added the `maxDecompressedResponseBytes` option to the `IDownloadSingleOptions` and `IDownloadOptions` interfaces to override the new 8 GiB limit on the decompressed size of a data set or USS file download. Exceeding the limit fails the download and leaves the output incomplete. [#3011](https://github.com/zowe/zowe-cli/pull/3011)
