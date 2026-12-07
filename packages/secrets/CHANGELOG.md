@@ -2,7 +2,7 @@
 
 All notable changes to the Zowe Secrets SDK package will be documented in this file.
 
-## Recent Changes
+## `8.44.2`
 
 - BugFix: Updated the transitive `pin-project-lite` dependency for technical currency. [#3034](https://github.com/zowe/zowe-cli/pull/3034)
 

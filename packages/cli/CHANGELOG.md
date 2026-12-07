@@ -2,7 +2,7 @@
 
 All notable changes to the Zowe CLI package will be documented in this file.
 
-## Recent Changes
+## `8.44.2`
 
 - BugFix: Updated the `tar` dependency for technical currency. [#3034](https://github.com/zowe/zowe-cli/pull/3034)
 
