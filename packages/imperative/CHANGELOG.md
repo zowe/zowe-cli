@@ -12,6 +12,7 @@ All notable changes to the Imperative package will be documented in this file.
   - Calling `Config.search` directly does not apply these checks, so it is a plain file finder and returns config files from any directory.
   - Applications can prompt for directory trust with a synchronous or asynchronous `trustPromptFn` callback passed to either the `Config.load` or `ProfileInfo.readProfilesFromDisk` methods. Without `trustPromptFn`, untrusted directories are skipped.
 - BugFix: Limited startup failure diagnostics to platform, architecture, and runtime versions. Command arguments and attached error reports are no longer included in the diagnostic dump. [#3032](https://github.com/zowe/zowe-cli/pull/3032)
+- BugFix: Updated the `cross-spawn` dependency for technical currency. [#3034](https://github.com/zowe/zowe-cli/pull/3034)
 
 ## `8.44.0`
 
