@@ -156,6 +156,9 @@ export class ConfigSchema {
         let updatedPaths: IConfigUpdateSchemaPaths = opts.updatedPaths;
         const layer = opts.config.layerActive();
 
+        // Never update schemas in project layers whose directory is not trusted
+        if (!opts.config.isLayerTrusted(layer)) return updatedPaths;
+
         if (opts.config.layerExists(path.dirname(layer.path), layer.user) || forceSetSchema) {
             Logger.getAppLogger().debug(`Updating "${layer.path}" with: \n` +
                 TextUtils.prettyJson(TextUtils.explainObject(opts.updateOptions.schema, ConfigSchema.explainSchemaSummary, false), null, false));
