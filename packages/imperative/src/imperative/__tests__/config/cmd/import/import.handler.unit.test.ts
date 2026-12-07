@@ -81,6 +81,8 @@ describe("Configuration Import command handler", () => {
         beforeEach(async () => {
             teamConfig = await Config.load("fakeapp");
             jest.spyOn(process, "cwd").mockReturnValueOnce(undefined);
+            // fs is mocked, so report that no config file exists on disk yet for the write trust check
+            jest.spyOn(fs, "lstatSync").mockReturnValue(undefined);
         });
 
         afterEach(() => {

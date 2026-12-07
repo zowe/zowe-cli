@@ -4,6 +4,13 @@ All notable changes to the Imperative package will be documented in this file.
 
 ## Recent Changes
 
+- BugFix: Fixed warning and error messages not displayed in console before logger is initialized. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
+- **Breaking**: Updated config loading to skip project config files in world-writable directories and in directories that are not trusted. The checks run when project layers are loaded and again when a layer is repointed with `api.layers.activate`, and schema updates skip untrusted project layers. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
+  - These checks can be bypassed with the `ZOWE_CONFIG_ALLOW_WORLD_WRITABLE` and `ZOWE_CONFIG_ALLOW_UNTRUSTED_DIRS` environment variables.
+  - In CI environments, the trusted directory check is skipped.
+  - Project directories, including the current directory and locations inside the user's home directory, can be trusted through the `trustedProjectDirs` setting in `~/.zowe/settings/imperative.json` or by accepting the trust prompt.
+  - Calling `Config.search` directly does not apply these checks, so it is a plain file finder and returns config files from any directory.
+  - Applications can prompt for directory trust with a synchronous or asynchronous `trustPromptFn` callback passed to either the `Config.load` or `ProfileInfo.readProfilesFromDisk` methods. Without `trustPromptFn`, untrusted directories are skipped.
 - BugFix: Limited startup failure diagnostics to platform, architecture, and runtime versions. Command arguments and attached error reports are no longer included in the diagnostic dump. [#3032](https://github.com/zowe/zowe-cli/pull/3032)
 
 ## `8.44.0`

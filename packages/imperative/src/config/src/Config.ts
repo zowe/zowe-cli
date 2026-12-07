@@ -34,6 +34,8 @@ import { IO } from "../../io";
 import { IConfigMergeOpts } from "./doc/IConfigMergeOpts";
 import { ConfigEnvironmentVariables } from "./ConfigEnvironmentVariables";
 import { IConfigEnvVarManaged } from "./doc/IConfigEnvVarManaged";
+import { Logger } from "../../logger";
+import { TrustedConfigManager, TrustPromptFn } from "./TrustedConfigManager";
 
 /**
  * Enum used by Config class to maintain order of config layers
@@ -88,6 +90,25 @@ export class Config {
      * @internal
      */
     public mProjectDir: string | false;
+
+    /**
+     * Callback used to ask whether an unrecognized project config directory is trusted
+     * @internal
+     */
+    private mTrustPromptFn?: TrustPromptFn;
+
+    private mTrustWarnings = new Map<string, string | undefined>();
+    private mUntrustedConfigFiles: Record<string, string> = {};
+
+    /** Maps each project config path skipped during the most recent load to its warning. */
+    public get untrustedConfigFiles(): Record<string, string> {
+        return { ...this.mUntrustedConfigFiles };
+    }
+
+    /** Diagnostic guidance for commands affected by skipped project configuration. */
+    public get untrustedConfigFilesMessage(): string {
+        return Object.values(this.mUntrustedConfigFiles).join("\n");
+    }
 
     /**
      * Currently active layer whose properties will be manipulated
@@ -171,6 +192,7 @@ export class Config {
         myNewConfig.mActive = { user: false, global: false };
         myNewConfig.mVault = opts.vault;
         myNewConfig.mSecure = {};
+        myNewConfig.mTrustPromptFn = opts.trustPromptFn;
 
         // Populate configuration file layers
         await myNewConfig.reload(opts);
@@ -180,7 +202,7 @@ export class Config {
 
     /**
      * Reload config files from disk in the current project directory.
-     * @param opts Options to control how Config class behaves
+     * @param opts Options for this reload. A trust prompt supplied here overrides the default from {@link Config.load} for this call.
      * @throws An ImperativeError if the configuration does not load successfully
      */
     public async reload(opts?: IConfigOpts) {
@@ -196,8 +218,11 @@ export class Config {
 
         this.mLayers = [];
         this.mEnvVarManaged = [];
+        this.mTrustWarnings.clear();
+        this.mUntrustedConfigFiles = {};
         this.mHomeDir = opts?.homeDir ?? this.mHomeDir ?? path.join(os.homedir(), `.${this.mApp}`);
         this.mProjectDir = opts?.projectDir ?? process.cwd();
+        const trustPromptFn = opts?.trustPromptFn ?? this.mTrustPromptFn;
 
         // Populate configuration file layers
         for (const layer of [
@@ -205,7 +230,7 @@ export class Config {
             Layers.GlobalUser, Layers.GlobalConfig
         ]) {
             this.mLayers.push({
-                path: this.layerPath(layer),
+                path: await this.layerPath(layer, trustPromptFn),
                 exists: false,
                 properties: Config.empty(),
                 global: layer === Layers.GlobalUser || layer === Layers.GlobalConfig,
@@ -273,26 +298,95 @@ export class Config {
 
     // _______________________________________________________________________
     /**
+     * Return the reason and guidance if project config in this directory must be skipped.
+     * Cache the decision for both project config layers.
+     */
+    private async getTrustWarningDetails(dir: string, trustPromptFn?: TrustPromptFn): Promise<string | undefined> {
+        if (!this.mTrustWarnings.has(dir)) {
+            let warning: string | undefined;
+            try {
+                if (TrustedConfigManager.isWorldWritable(dir)) {
+                    warning = "The directory is world-writable. To load this config, run 'chmod o-w <path>' on the directory " +
+                        `or set ${TrustedConfigManager.ENV_ALLOW_WORLD_WRITABLE}=1.`;
+                }
+            } catch (err) {
+                warning = "Directory permissions could not be verified. Check that the directory exists and that you can access it.";
+                Logger.getImperativeLogger().warn(`Unable to verify project config directory permissions for '${dir}': ${err.message}`);
+            }
+            if (warning == null && !await TrustedConfigManager.isDirTrusted(dir, this.mHomeDir, trustPromptFn)) {
+                const settingsFile = path.join(this.mHomeDir, "settings", "imperative.json");
+                warning = "The file is outside a trusted directory. To load this config, add the directory to the " +
+                    `'trustedProjectDirs' array in '${settingsFile}' or set ${TrustedConfigManager.ENV_ALLOW_UNTRUSTED}=1.`;
+            }
+            this.mTrustWarnings.set(dir, warning);
+        }
+        return this.mTrustWarnings.get(dir);
+    }
+
+    // _______________________________________________________________________
+    /**
+     * Check whether a layer may be read from or updated on disk. Global layers are always trusted.
+     * A project layer is trusted only if its directory is, however its path was chosen: during
+     * discovery or later by repointing it with `api.layers.activate`. This check never prompts.
+     * @internal
+     */
+    public isLayerTrusted(layer: IConfigLayer): boolean {
+        if (layer.global || !layer.path) return true;
+        const dir = path.dirname(layer.path);
+        // An entry without a warning records approval during discovery, including by prompt.
+        if (this.mTrustWarnings.has(dir) && this.mTrustWarnings.get(dir) == null) return true;
+        try {
+            if (TrustedConfigManager.isWorldWritable(dir)) {
+                Logger.getImperativeLogger().warn(`Skipping project config in world-writable directory: ${dir}`);
+                return false;
+            }
+        } catch (err) {
+            Logger.getImperativeLogger().warn(`Unable to verify project config directory permissions for '${dir}': ${err.message}`);
+            return false;
+        }
+        if (!TrustedConfigManager.isDirTrustedWithoutPrompt(dir, this.mHomeDir)) {
+            Logger.getImperativeLogger().warn(`Skipping project config in untrusted directory: ${dir}`);
+            return false;
+        }
+        return true;
+    }
+
+    // _______________________________________________________________________
+    /**
      * Get absolute file path for a config layer.
      * For project config files, We search up from our current directory and
      * ignore the Zowe hone directory (in case our current directory is under
      * Zowe home.). For global config files we only retrieve config files
      * from the Zowe home directory.
+     * Rejected project layers keep an empty path; only missing files use the default project path.
      *
      * @internal
      * @param layer Enum value for config layer
+     * @param trustPromptFn Callback to use during this discovery
      */
-    private layerPath(layer: Layers): string {
+    private async layerPath(layer: Layers, trustPromptFn?: TrustPromptFn): Promise<string> {
         switch (layer) {
-            case Layers.ProjectUser: {
-                if (this.mProjectDir === false) return "";
-                const userConfigPath = Config.search(this.userConfigName, { ignoreDirs: [this.mHomeDir], startDir: this.mProjectDir });
-                return userConfigPath || path.join(this.mProjectDir, this.userConfigName);
-            }
+            case Layers.ProjectUser:
             case Layers.ProjectConfig: {
                 if (this.mProjectDir === false) return "";
-                const configPath = Config.search(this.configName, { ignoreDirs: [this.mHomeDir], startDir: this.mProjectDir });
-                return configPath || path.join(this.mProjectDir, this.configName);
+                const file = layer === Layers.ProjectUser ? this.userConfigName : this.configName;
+                let startDir = this.mProjectDir;
+                let rejected = false;
+                let configPath: string;
+                while ((configPath = Config.search(file, { ignoreDirs: [this.mHomeDir], startDir })) != null) {
+                    if (Object.hasOwn(this.mUntrustedConfigFiles, configPath)) return "";
+                    const dir = path.dirname(configPath);
+                    const details = await this.getTrustWarningDetails(dir, trustPromptFn);
+                    if (details == null) return configPath;
+                    const warning = `Skipping config file at '${configPath}'. ${details}`;
+                    this.mUntrustedConfigFiles[configPath] = warning;
+                    Logger.getImperativeLogger().warn(warning);
+                    rejected = true;
+                    const parent = path.dirname(dir);
+                    if (parent === dir) return "";
+                    startDir = parent;
+                }
+                return rejected ? "" : path.join(this.mProjectDir, file);
             }
             case Layers.GlobalUser:
                 return path.join(this.mHomeDir, this.userConfigName);
@@ -431,8 +525,10 @@ export class Config {
      *        ignored (skipped) during the search.
      * @param opts.startDir Contains the name of the directory where the
      *        search should be started. Defaults to working directory.
-     *
      * @returns The full path name to config file or null if not found.
+     *
+     * NOTE: This is a plain file finder and does not check whether the directory is trusted.
+     *       Trust checks are applied when project config layers are loaded.
      */
     public static search(file: string, opts?: { ignoreDirs?: string[]; startDir?: string }): string {
         opts = opts || {};

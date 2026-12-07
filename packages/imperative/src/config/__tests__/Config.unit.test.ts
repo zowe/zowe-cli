@@ -19,6 +19,7 @@ import { ConfigConstants } from "../src/ConfigConstants";
 import * as JSONC from "comment-json";
 import { ConfigLayers, ConfigSecure } from "../src/api";
 import { ConfigSchema } from "../src/ConfigSchema";
+import { TrustedConfigManager } from "../src/TrustedConfigManager";
 import { EventOperator, EventProcessor } from "../../events";
 
 
@@ -78,6 +79,11 @@ const generateNestedLayer = (currentDepth: number, maxDepth: number): any => {
 };
 
 describe("Config tests", () => {
+    beforeEach(() => {
+        jest.spyOn(TrustedConfigManager, "isDirTrusted").mockResolvedValue(true);
+        jest.spyOn(TrustedConfigManager, "isWorldWritable").mockReturnValue(false);
+    });
+
     afterEach(() => {
         jest.restoreAllMocks();
     });
@@ -215,6 +221,7 @@ describe("Config tests", () => {
             outsideDir = path.join(tempDir, "outside");
             fs.mkdirSync(projectDir);
             fs.mkdirSync(outsideDir);
+            jest.spyOn(TrustedConfigManager, "list").mockReturnValue([projectDir]);
             config = await Config.load(MY_APP, { projectDir, homeDir: outsideDir, noLoad: true });
             config.layerActive().properties.$schema = "./zowe.schema.json";
         });
