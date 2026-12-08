@@ -120,6 +120,8 @@ jobs:
     needs: [update-version, build, check-release]
     if: ${{ !failure() && !cancelled() && needs.build.result == 'success' && needs.check-release.outputs.tag != '' }}
     runs-on: ubuntu-slim
+    # The required reviewers of this environment must approve the release.
+    environment: release
     permissions:
       contents: write
       id-token: write
