@@ -80,6 +80,9 @@ interface IResolvedArgsResponse {
      */
     locations?: string[];
 
+    /** Warnings keyed by the path of each project config ignored during discovery. */
+    untrustedConfigFiles?: Record<string, string>;
+
     /**
      * @type {string}
      * @memberof IResolvedArgsResponse
@@ -371,18 +374,7 @@ export class CommandProcessor {
             commandDefinition: this.definition,
             commandArguments: params.arguments
         });
-
-        const commandLine = Censor.censorCommandLine(
-            ImperativeConfig.instance.commandLine || this.commandLine,
-            params.arguments
-        );
-
-        // this.log.info(`post commandLine issued:\n\n${TextUtils.prettyJson(commandLine)}`);
-        // Log the invoke
-        this.log.info(`Invoking command "${this.definition.name}"...`);
-        this.log.info(`Command issued:\n\n${TextUtils.prettyJson(this.rootCommand + " " + commandLine)}`);
-        this.log.trace(`Invoke parameters:\n${this.censoredInspect(params, { depth: null })}`);
-        this.log.trace(`Command definition:\n${inspect(this.definition, { depth: null })}`);
+        Censor.setCommandArguments(params.arguments);
 
         const prepareResponse = this.constructResponseObject(params);
         prepareResponse.succeeded();
@@ -402,7 +394,6 @@ export class CommandProcessor {
 
                 // Define environment variables received from daemon
                 if (this.mDaemonContext.response.env != null) {
-                    // Delete environment variables that start with CLI prefix
                     for (const envVarName of Object.keys(process.env)) {
                         if (envVarName.startsWith(`${this.mEnvVariablePrefix}_`)) {
                             delete process.env[envVarName];
@@ -415,10 +406,37 @@ export class CommandProcessor {
                     // Load environment variables from env file
                     EnvFileUtils.resetEnvironmentForApp();
                 }
-
-                // reload config for daemon client directory
-                await ImperativeConfig.instance.config.reload();
             }
+
+            const daemonRequest = this.mDaemonContext?.response;
+            const cliConfig = ImperativeConfig.instance.config;
+            // Local startup already loaded usable configs. Retry discovery when it skipped any files.
+            const retrySkippedFiles = cliConfig === this.mConfig && Object.keys(cliConfig?.untrustedConfigFiles ?? {}).length > 0;
+            const interactive = !params.silent && (daemonRequest
+                ? daemonRequest.interactive === true && this.mDaemonContext.stream != null
+                : process.stdin.isTTY && process.stdout.isTTY);
+            if (daemonRequest || retrySkippedFiles && interactive) {
+                await cliConfig.reload({
+                    trustPromptFn: interactive ? dir => CommandProcessor.promptForConfigTrust(prepareResponse, dir) : undefined
+                });
+                Censor.setCensoredOptions({
+                    profiles: ImperativeConfig.instance.loadedConfig?.profiles,
+                    config: cliConfig,
+                    commandDefinition: this.definition,
+                    commandArguments: params.arguments
+                });
+            }
+
+            const trustMessage = (this.mConfig ?? cliConfig)?.untrustedConfigFilesMessage;
+            if (trustMessage) {
+                prepareResponse.console.error(`Warning: ${trustMessage}`);
+            }
+
+            const commandLine = Censor.censorCommandLine(ImperativeConfig.instance.commandLine || this.commandLine, params.arguments);
+            this.log.info(`Invoking command "${this.definition.name}"...`);
+            this.log.info(`Command issued:\n\n${TextUtils.prettyJson(this.rootCommand + " " + commandLine)}`);
+            this.log.trace(`Invoke parameters:\n${this.censoredInspect(params, { depth: null })}`);
+            this.log.trace(`Command definition:\n${inspect(this.definition, { depth: null })}`);
 
             this.log.info(`Preparing (loading profiles, reading stdin, etc.) execution of "${this.definition.name}" command...`);
             preparedArgs = await this.prepare(prepareResponse, params.arguments);
@@ -455,8 +473,10 @@ export class CommandProcessor {
 
         // Recreate the response object with the update params from prepare.
         params.arguments = preparedArgs;
+        Censor.setCommandArguments(preparedArgs);
         const response = this.constructResponseObject(params);
         response.succeeded();
+        response.bufferStderr(prepareResponse.bufferedStderr);
 
         // prompt the user for any requested fields
         if (this.promptPhrase != null) {
@@ -567,6 +587,8 @@ export class CommandProcessor {
             }
         }
 
+        Censor.setCommandArguments(preparedArgs);
+
         // Validate that the syntax is correct for the command
         let validator: ICommandValidatorResponse;
         try {
@@ -643,7 +665,7 @@ export class CommandProcessor {
             let chainedResponse: CommandResponse;
 
             let bufferedStdOut = Buffer.from([]);
-            let bufferedStdErr = Buffer.from([]);
+            let bufferedStdErr = response.bufferedStderr;
             if (preparedArgs.showInputsOnly) {
                 this.showInputsOnly({
                     response,
@@ -812,6 +834,10 @@ export class CommandProcessor {
                 showInputsOnly.locations.push(layer.path);
             }
         });
+        const untrustedConfigFiles = this.mConfig?.untrustedConfigFiles;
+        if (untrustedConfigFiles && Object.keys(untrustedConfigFiles).length > 0) {
+            showInputsOnly.untrustedConfigFiles = untrustedConfigFiles;
+        }
 
         /**
          * Show warning if we censored output and we were not instructed to show secure values
@@ -970,8 +996,23 @@ export class CommandProcessor {
             args: params.arguments,
             silent: params.silent == null ? false : params.silent,
             responseFormat: params.responseFormat,
-            stream: ImperativeConfig.instance.daemonContext?.stream
+            stream: this.mDaemonContext?.stream ?? ImperativeConfig.instance.daemonContext?.stream
         });
+    }
+
+    /** Ask the command's client whether it trusts the directory. */
+    private static async promptForConfigTrust(response: CommandResponse, dir: string): Promise<boolean> {
+        try {
+            const answer = await response.console.prompt(
+                `Trust project configuration in '${dir}' for current and future use ` +
+                "across Zowe components? [y/N] "
+            );
+            const reply = answer?.trim().toLowerCase();
+            return reply === "y" || reply === "yes";
+        } catch (err) {
+            Logger.getImperativeLogger().warn(`Unable to prompt for trust of '${dir}'; project configuration will be ignored: ${err.message}`);
+            return false;
+        }
     }
 
     /**
@@ -1003,7 +1044,7 @@ export class CommandProcessor {
             this.log.error("Diagnostic information:\n" +
                 "Platform: '%s', Architecture: '%s', Process.argv: '%s'\n" +
                 "Environmental variables: '%s'",
-            os.platform(), os.arch(), Censor.censorCommandLine(process.argv.join(" ")),
+            os.platform(), os.arch(), Censor.censorCLIArgs(process.argv).join(" "),
             Censor.censorEnvVariables());
             const errorMessage: string = TextUtils.formatMessage(couldNotInstantiateCommandHandler.message, {
                 commandHandler: nodePath.normalize(handlerPath) || "\"undefined or not specified\"",
@@ -1072,7 +1113,7 @@ export class CommandProcessor {
             "Platform: '%s', Architecture: '%s', Process.argv: '%s'\n" +
             "Node versions: '%s'" +
             "Environmental variables: '%s'",
-        os.platform(), os.arch(), Censor.censorCommandLine(process.argv.join(" ")),
+        os.platform(), os.arch(), Censor.censorCLIArgs(process.argv).join(" "),
         JSON.stringify(process.versions, null, 2),
         Censor.censorEnvVariables());
 

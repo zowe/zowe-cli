@@ -2,9 +2,32 @@
 
 All notable changes to the Imperative package will be documented in this file.
 
-## Recent Changes
+## `8.44.1`
+
+- BugFix: Fixed warning and error messages not displayed in console before logger is initialized. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
+- **Breaking**: Updated config loading to skip project config files in world-writable directories and in directories that are not trusted. The checks run when project layers are loaded and again when a layer is repointed with `api.layers.activate`, and schema updates skip untrusted project layers. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
+  - These checks can be bypassed with the `ZOWE_CONFIG_ALLOW_WORLD_WRITABLE` and `ZOWE_CONFIG_ALLOW_UNTRUSTED_DIRS` environment variables.
+  - In CI environments, the trusted directory check is skipped.
+  - Project directories, including the current directory and locations inside the user's home directory, can be trusted through the `trustedProjectDirs` setting in `~/.zowe/settings/imperative.json` or by accepting the trust prompt.
+  - Calling `Config.search` directly does not apply these checks, so it is a plain file finder and returns config files from any directory.
+  - Applications can prompt for directory trust with a synchronous or asynchronous `trustPromptFn` callback passed to either the `Config.load` or `ProfileInfo.readProfilesFromDisk` methods. Without `trustPromptFn`, untrusted directories are skipped.
+- BugFix: Limited startup failure diagnostics to platform, architecture, and runtime versions. Command arguments and attached error reports are no longer included in the diagnostic dump. [#3032](https://github.com/zowe/zowe-cli/pull/3032)
+- BugFix: Updated the `cross-spawn` dependency for technical currency. [#3034](https://github.com/zowe/zowe-cli/pull/3034)
+
+## `8.44.0`
+
+- BugFix: Preserve environment variable references when saving configuration, including values parsed as JSON, without changing the resolved values held in memory. [#3022](https://github.com/zowe/zowe-cli/pull/3022)
+- BugFix: Improved handling of command argument values in log messages and diagnostic output. [#3018](https://github.com/zowe/zowe-cli/pull/3018)
+- Enhancement: Added the `maxBufferedResponseBytes` and `maxDecompressedResponseBytes` options to `IRestOptions` and `IOptionsFullResponse`, with defaults in `RestConstants`, to bound memory used by REST responses. The `CompressionUtils.decompressBuffer` and `CompressionUtils.decompressStream` functions also take a decompressed-output limit. [#3011](https://github.com/zowe/zowe-cli/pull/3011)
+- Enhancement: Added an optional `limits` parameter to `RestClient.getExpectString` and an optional `maxBytes` limit to the `BufferBuilder` class constructor so callers can set response size limits for buffered requests and in-memory stream collection. [#3011](https://github.com/zowe/zowe-cli/pull/3011)
+- **Breaking**: REST requests now fail with an `ImperativeError` if a response accumulates more than 64 MiB in memory (buffered responses, compressed or not, and HTTP error bodies of streamed requests), if decompressing a buffered response produces more than 64 MiB, or if decompressing a streamed response produces more than 8 GiB. Callers that expect larger responses must set the `maxBufferedResponseBytes` or `maxDecompressedResponseBytes` options. Errors for in-memory size limits suggest downloading the content to a file instead of viewing it. Output already written to a `responseStream` when a limit is exceeded is incomplete. [#3011](https://github.com/zowe/zowe-cli/pull/3011)
+- BugFix: A failed response (size limit, decompression error, or response stream error) now destroys the incoming response and the decoding streams, ignores later data/end events, and is not retried as a connection reset. Failure rejection waits for response stream teardown so partial output files can be removed safely on Windows. Streamed responses now pause the incoming response while the response stream is full. [#3011](https://github.com/zowe/zowe-cli/pull/3011)
+- BugFix: Updated configuration redaction to use unnumbered placeholders for censored properties. [#3017](https://github.com/zowe/zowe-cli/pull/3017)
+
+## `8.43.0`
 
 - BugFix: Resolved issue with optional chaining in the `ConfigAutoStore` class's `_storeSessCfgProps` function. [#2992](https://github.com/zowe/zowe-cli/pull/2992)
+- Enhancement: Updated `ProfileInfo.initSessCfg` to include the `hostKey`, `privateKey`, and `keyPassphrase` properties when creating a session from a profile. [#2896](https://github.com/zowe/zowe-cli/issues/2896)
 
 ## `8.41.0`
 
