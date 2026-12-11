@@ -8,18 +8,87 @@ on:
     paths:
       - 'zowex/**'
       - '.github/workflows/rust-cli*.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version number to publish (e.g., 1.2.9)
+        required: true
+        type: string
 
 jobs:
+  # Runs only for a manual dispatch. Commits the new version to the branch.
+  # The other jobs then build and publish that commit.
+  update-version:
+    name: Update Version
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+
+    steps:
+    - name: Validate inputs
+      run: |
+        if [[ "$GITHUB_REF" != "refs/heads/master" && "$GITHUB_REF" != "refs/heads/next" ]]; then
+          echo "::error::Run this workflow from the master branch or the next branch"
+          exit 1
+        fi
+        if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+          echo "::error::Invalid version '$VERSION' - expected semver format, e.g. 1.2.9"
+          exit 1
+        fi
+        if gh release view "native-v$VERSION" >/dev/null 2>&1; then
+          echo "::error::Release native-v$VERSION already exists"
+          exit 1
+        fi
+
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        token: ${{ secrets.ZOWE_ROBOT_TOKEN }}
+
+    - name: Update Cargo.toml and Cargo.lock
+      working-directory: zowex
+      run: |
+        sed -i -E "0,/^version = \".*\"/s//version = \"$VERSION\"/" Cargo.toml
+        cargo update --workspace
+        [[ "$(cargo metadata --locked --no-deps --format-version 1 | jq -r .packages[0].version)" == "$VERSION" ]]
+
+    # "[ci skip]" stops a second run of this workflow for the push event.
+    - name: Commit and push
+      id: commit
+      env:
+        GIT_USER: ${{ secrets.ZOWE_ROBOT_USER }}
+        GIT_EMAIL: ${{ secrets.ZOWE_ROBOT_EMAIL }}
+      run: |
+        if ! git diff --quiet -- zowex/Cargo.toml zowex/Cargo.lock; then
+          git config user.name "$GIT_USER"
+          git config user.email "$GIT_EMAIL"
+          git commit -sm "Bump daemon version to $VERSION [ci skip]" -- zowex/Cargo.toml zowex/Cargo.lock
+          git push origin "HEAD:$GITHUB_REF_NAME"
+        fi
+        echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build Release Archives
+    needs: update-version
+    # update-version is skipped for a push event, and that is not a failure.
+    if: ${{ !failure() && !cancelled() }}
     uses: ./.github/workflows/rust-cli.yml
     permissions:
       contents: read
     with:
       release: true
+      ref: ${{ needs.update-version.outputs.sha }}
 
   check-release:
     name: Check for Existing Release
+    needs: update-version
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -32,6 +101,7 @@ jobs:
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        ref: ${{ needs.update-version.outputs.sha }}
         sparse-checkout: zowex
 
     - name: Get version
@@ -47,9 +117,11 @@ jobs:
 
   publish:
     name: Attest and Publish Release
-    needs: [build, check-release]
-    if: ${{ needs.check-release.outputs.tag != '' }}
+    needs: [update-version, build, check-release]
+    if: ${{ !failure() && !cancelled() && needs.build.result == 'success' && needs.check-release.outputs.tag != '' }}
     runs-on: ubuntu-slim
+    # The required reviewers of this environment must approve the release.
+    environment: release
     permissions:
       contents: write
       id-token: write
@@ -86,8 +158,9 @@ jobs:
     - name: Create and Publish Complete Release
       env:
         RELEASE_TAG: ${{ needs.check-release.outputs.tag }}
+        TARGET_SHA: ${{ needs.update-version.outputs.sha || github.sha }}
       run: |
-        gh release create "$RELEASE_TAG" --draft --target "$GITHUB_SHA" \
+        gh release create "$RELEASE_TAG" --draft --target "$TARGET_SHA" \
           --notes "Native Zowe CLI client which communicates with a 'daemon' version of Zowe CLI." \
           --title "Native Client Release ${RELEASE_TAG#native-v}" \
           release-assets/zowe-*.tgz
