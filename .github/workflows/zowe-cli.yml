@@ -151,6 +151,7 @@ jobs:
       id: package
       if: ${{ always() && steps.build.outcome == 'success' && env.PACKAGE_CLI == 'true' }}
       env:
+        ALLOW_OLD_DAEMON: true
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: npm run package
 
