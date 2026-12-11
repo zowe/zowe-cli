@@ -11,10 +11,22 @@ stagingDir=$(mktemp -d)
 trap 'rm -rf "$stagingDir"' EXIT
 cd "$stagingDir"
 
+viewRelease() {
+    gh release view "$releaseTag" --repo "$repository" --json isDraft,isImmutable \
+        > release.json 2> release-error.log
+}
+
 # Wait up to 30 minutes for the release to be published.
+# If ALLOW_OLD_DAEMON=true, use the latest published native release instead of waiting.
 for attempt in {1..60}; do
-    if gh release view "$releaseTag" --repo "$repository" --json isDraft,isImmutable \
-        > release.json 2> release-error.log && jq -e '.isDraft == false' release.json >/dev/null; then
+    if viewRelease && jq -e '.isDraft == false' release.json >/dev/null; then
+        break
+    fi
+    if [ "${ALLOW_OLD_DAEMON:-}" = "true" ]; then
+        echo "::warning::$releaseTag is not published yet, so falling back to an older daemon release"
+        releaseTag=$(gh release list --repo "$repository" --exclude-drafts --json tagName \
+            | jq -er '[.[].tagName | select(startswith("native-v"))][0]')
+        viewRelease
         break
     fi
     echo "Waiting for Rust CLI Publish workflow to complete..."

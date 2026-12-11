@@ -678,7 +678,7 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zowe"
-version = "1.2.8"
+version = "1.2.9"
 dependencies = [
  "base64",
  "fslock",
