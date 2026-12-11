@@ -35,7 +35,7 @@ import { Create, CreateDataSetTypeEnum, ICreateDataSetOptions } from "@zowe/zos-
 ```
 
 #
-**Download all datasets in a partitioned dataset**
+**Download all members in a partitioned dataset**
 
 ```typescript
 import { ProfileInfo } from "@zowe/imperative";
