@@ -52,4 +52,9 @@ export interface ISettingsFile {
      * Absolute paths of directories trusted to load project configuration.
      */
     trustedProjectDirs?: string[];
+
+    /**
+     * When true, saving changes to config files is blocked and `Config.save` throws an error.
+     */
+    lockConfig?: boolean;
 }

@@ -184,8 +184,23 @@ describe("Imperative", () => {
             expect(result).toBeUndefined();
             expect(mocks.Config.load).toHaveBeenCalledTimes(1);
             expect(mocks.Config.load.mock.calls[0][1].trustPromptFn).toBeUndefined();
+            expect(mocks.Config.load.mock.calls[0][1].lockConfig).toBe(false);
             expect(mocks.OverridesLoader.load).toHaveBeenCalledTimes(1);
             expect(mocks.OverridesLoader.load).toHaveBeenCalledWith(defaultConfig, { version: 10000, name: "sample", zoweVersion: "V99" });
+        });
+
+        it("should pass the lockConfig app setting to Config.load", async () => {
+            const initialize = mocks.AppSettings.initialize.getMockImplementation();
+            mocks.AppSettings.initialize.mockImplementationOnce((...args: Parameters<typeof initialize>) => {
+                const instance: any = initialize(...args);
+                instance.settings.lockConfig = true;
+                return instance;
+            });
+
+            await Imperative.init();
+
+            expect(mocks.Config.load).toHaveBeenCalledTimes(1);
+            expect(mocks.Config.load.mock.calls[0][1].lockConfig).toBe(true);
         });
 
         it("should log runtime details without command arguments or attached reports when a plugin fails", async () => {

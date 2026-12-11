@@ -43,4 +43,14 @@ export interface IProfOpts {
      * Default: false
      */
     onlyCheckActiveLayer?: boolean;
+
+    /**
+     * Block edits to config files. When true, saving config throws an error if
+     * any config file on disk would change. Secure values stored in the vault
+     * can still be updated if the property is already listed as secure.
+     * Applications usually load this value from the `lockConfig` setting in
+     * `~/.zowe/settings/imperative.json`.
+     * Default: false
+     */
+    lockConfig?: boolean;
 }
