@@ -2,7 +2,7 @@
 
 All notable changes to the Zowe Secrets SDK package will be documented in this file.
 
-## Recent Changes
+## `8.44.3`
 
 - BugFix: Updated the `serde` dependency for technical currency. [#3039](https://github.com/zowe/zowe-cli/pull/3039)
 
