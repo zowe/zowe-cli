@@ -24,9 +24,12 @@ import { ImperativeConfig } from "../../utilities/src/ImperativeConfig";
 import { setupConfigToLoad } from "../../../__tests__/src/TestUtil";
 import { EnvFileUtils } from "../../utilities";
 import { join } from "path";
+import { EventEmitter } from "events";
 import { Config } from "../../config";
 import { Censor } from "../../censor";
 import * as SessConstants from "../../rest/src/session/SessConstants";
+import { Logger } from "../../logger";
+import TestCmdHandler from "./__model__/TestCmdHandler";
 
 jest.mock("../src/syntax/SyntaxValidator");
 jest.mock("../src/utils/SharedOptions");
@@ -895,6 +898,85 @@ describe("Command Processor", () => {
         expect(logOutput).not.toContain("fakePassphrase");
     });
 
+    describe("value-based log censorship for the current command", () => {
+        let processor: CommandProcessor;
+
+        beforeEach(() => {
+            jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
+                loadedConfig: { profiles: [] }
+            } as unknown as ImperativeConfig);
+            processor = new CommandProcessor({
+                envVariablePrefix: ENV_VAR_PREFIX,
+                definition: {
+                    ...SAMPLE_COMMAND_REAL_HANDLER,
+                    options: [{ name: "password", type: "string", description: "Password" }]
+                },
+                helpGenerator: FAKE_HELP_GENERATOR,
+                rootCommandName: SAMPLE_ROOT_COMMAND,
+                commandLine: "",
+                promptPhrase: "please"
+            });
+        });
+
+        afterEach(() => {
+            Censor.setCommandArguments();
+        });
+
+        it("should mask arbitrary logs before preparation and in handlers, resetting between invocations", async () => {
+            const messages: string[] = [];
+            const input = "first-cli-secret | second-cli-secret";
+            jest.spyOn(processor as any, "prepare").mockImplementation(async (_response: CommandResponse, args: IInvokeCommandParms["arguments"]) => {
+                messages.push(Logger.getAppLogger().error(input));
+                return args;
+            });
+            jest.spyOn(TestCmdHandler.prototype, "process").mockImplementation(async () => {
+                messages.push(Logger.getAppLogger().error(input));
+            });
+
+            for (const password of ["first-cli-secret", "second-cli-secret"]) {
+                const result = await processor.invoke({ arguments: { _: [], $0: "zowe", valid: true, password }, silent: true });
+                expect(result.success).toBe(true);
+            }
+            expect(messages).toEqual([
+                `${Censor.CENSOR_RESPONSE} | second-cli-secret`, `${Censor.CENSOR_RESPONSE} | second-cli-secret`,
+                `first-cli-secret | ${Censor.CENSOR_RESPONSE}`, `first-cli-secret | ${Censor.CENSOR_RESPONSE}`
+            ]);
+        });
+
+        it("should register arguments resolved from the environment before the handler runs", async () => {
+            const envName = `${ENV_VAR_PREFIX}_OPT_PASSWORD`;
+            const original = process.env[envName];
+            process.env[envName] = "resolved secret phrase";
+            let message: string;
+            jest.spyOn(TestCmdHandler.prototype, "process").mockImplementation(async (params) => {
+                message = Logger.getAppLogger().error("Failed using %s", params.arguments.password);
+            });
+            try {
+                const result = await processor.invoke({ arguments: { _: [], $0: "zowe", valid: true }, silent: true });
+                expect(result.success).toBe(true);
+                expect(message).toBe(`Failed using ${Censor.CENSOR_RESPONSE}`);
+            } finally {
+                if (original === undefined) delete process.env[envName];
+                else process.env[envName] = original;
+            }
+        });
+
+        it("should register prompted values before validation and handler execution", async () => {
+            const prompt = jest.fn().mockResolvedValue("prompted secret phrase");
+            jest.spyOn(CommandResponse.prototype, "console", "get").mockReturnValueOnce({ prompt } as any);
+            let message: string;
+            jest.spyOn(TestCmdHandler.prototype, "process").mockImplementation(async (params) => {
+                message = Logger.getAppLogger().error("Failed using %s", params.arguments.password);
+            });
+            const result = await processor.invoke({
+                arguments: { _: [], $0: "zowe", valid: true, password: "please" }, silent: true
+            });
+            expect(result.success).toBe(true);
+            expect(prompt).toHaveBeenCalledTimes(1);
+            expect(message).toBe(`Failed using ${Censor.CENSOR_RESPONSE}`);
+        });
+    });
+
     describe("trace-level logging of arguments", () => {
         const vaultPassword = "vaultSecretPwd";
         const vaultTokenValue = "vaultSecretToken";
@@ -1091,7 +1173,8 @@ describe("Command Processor", () => {
         expect(commandResponse.stderr.toString()).toContain(commandDef.chainedHandlers[0].handler);
     });
 
-    it("should invoke two chained handlers without errors", async () => {
+    it("should preserve the config warning through two successful chained handlers", async () => {
+        const warning = "Skipped untrusted project config";
         const commandDef: ICommandDefinition = JSON.parse(JSON.stringify(SAMPLE_COMMAND_REAL_HANDLER));
         const handler = commandDef.handler;
         delete commandDef.handler;
@@ -1113,6 +1196,7 @@ describe("Command Processor", () => {
             commandLine: "",
             promptPhrase: "dummydummy"
         });
+        (processor as any).mConfig = { untrustedConfigFilesMessage: warning };
 
         const parms: any = {
             arguments: {
@@ -1126,6 +1210,7 @@ describe("Command Processor", () => {
         };
         const commandResponse: ICommandResponse = await processor.invoke(parms);
         expect(commandResponse.success).toBe(true);
+        expect(commandResponse.stderr.toString()).toBe(`Warning: ${warning}\n`);
     });
 
     it("should handle an imperative error thrown from a chained handler", async () => {
@@ -1249,9 +1334,9 @@ describe("Command Processor", () => {
             expect(errorOutput).not.toContain("superSecretPwd");
             expect(errorOutput).toContain(Censor.CENSOR_RESPONSE);
             expect(errorOutput).toContain("visibleHostValue");
-            // Equals-form credential in argv must be redacted (via censorCommandLine)
+            // Equals-form credential in argv must be redacted
             expect(errorOutput).not.toContain("argvSecretPwd");
-            expect(errorOutput).toContain(`--password ${Censor.CENSOR_RESPONSE}`);
+            expect(errorOutput).toContain(`--password=${Censor.CENSOR_RESPONSE}`);
         } finally {
             process.argv = originalArgv;
             delete process.env.ZOWE_OPT_PASSWORD;
@@ -1294,14 +1379,67 @@ describe("Command Processor", () => {
             expect(errorOutput).not.toContain("awsSuperSecret");
             expect(errorOutput).toContain(Censor.CENSOR_RESPONSE);
             expect(errorOutput).toContain("visiblePortValue");
-            // Equals-form credential in argv must be redacted (via censorCommandLine)
+            // Equals-form credential in argv must be redacted
             expect(errorOutput).not.toContain("argvSecretToken");
-            expect(errorOutput).toContain(`--token-value ${Censor.CENSOR_RESPONSE}`);
+            expect(errorOutput).toContain(`--token-value=${Censor.CENSOR_RESPONSE}`);
         } finally {
             process.argv = originalArgv;
             delete process.env.AWS_SECRET_ACCESS_KEY;
             delete process.env.MY_DIAG_TEST_PORT;
         }
+    });
+
+    describe.each<[string, ICommandDefinition]>([
+        ["handler error", SAMPLE_COMMAND_REAL_HANDLER],
+        ["handler load failure", SAMPLE_COMMAND_DEFINITION]
+    ])("diagnostic argument redaction on %s", (_name, definition) => {
+        const secret = "correct horse battery";
+
+        it.each<[string, string[]]>([
+            ["separate value", ["--cert-file-passphrase", secret]],
+            ["equals value", [`--cert-file-passphrase=${secret}`]],
+            ["camel case", ["--certFilePassphrase", secret]],
+            ["repeated option", ["--cert-file-passphrase", secret, "--cert-file-passphrase", "second secret phrase"]],
+            ["mixed forms", [`--cert-file-passphrase=${secret}`, "--cert-file-passphrase", "second secret phrase"]]
+        ])("should redact the entire secret for %s", async (_form, secretArgs: string[]) => {
+            const processor = new CommandProcessor({
+                envVariablePrefix: ENV_VAR_PREFIX,
+                fullDefinition: SAMPLE_COMPLEX_COMMAND,
+                definition,
+                helpGenerator: FAKE_HELP_GENERATOR,
+                rootCommandName: SAMPLE_ROOT_COMMAND,
+                commandLine: "",
+                promptPhrase: "dummydummy"
+            });
+            let diagnosticArgv = "";
+            Object.defineProperty(processor, "log", {
+                get: () => ({
+                    debug: jest.fn(), info: jest.fn(), trace: jest.fn(),
+                    error: (...args: unknown[]) => {
+                        if ((args[0] as string).startsWith("Diagnostic information:")) {
+                            diagnosticArgv = args[3] as string;
+                        }
+                    }
+                })
+            });
+            const originalArgv = process.argv;
+            const argv = ["node", "zowe", ...secretArgs, "--host", "visibleHost"];
+            process.argv = [...argv];
+            try {
+                const response = await processor.invoke({
+                    arguments: { _: ["check", "for", "banana"], $0: "", valid: true, throwImperative: true },
+                    responseFormat: "json",
+                    silent: true
+                });
+                expect(response.success).toBe(false);
+                expect(diagnosticArgv).toContain(Censor.CENSOR_RESPONSE);
+                expect(diagnosticArgv).toContain("--host visibleHost");
+                expect(diagnosticArgv).not.toMatch(/\b(correct|horse|battery|second|secret|phrase)\b/);
+                expect(process.argv).toEqual(argv);
+            } finally {
+                process.argv = originalArgv;
+            }
+        });
     });
 
     it("should handle an imperative error with JSON causeErrors", async () => {
@@ -1413,6 +1551,31 @@ describe("Command Processor", () => {
         expect(commandResponse?.error?.stack).toMatch(
             /TypeError: Cannot read (property 'doesnt' of undefined|properties of undefined \(reading 'doesnt'\))/
         );
+    });
+
+    it("should buffer the warning with stderr and preserve the handler's JSON error details", async () => {
+        const message = "Ignored project config: /shared/zowe.config.json (untrusted directory)";
+        const writeStdout = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+        const writeStderr = jest.spyOn(process.stderr, "write").mockImplementation(() => true);
+        const processor = new CommandProcessor({
+            envVariablePrefix: ENV_VAR_PREFIX,
+            fullDefinition: SAMPLE_COMPLEX_COMMAND,
+            definition: SAMPLE_COMMAND_REAL_HANDLER,
+            helpGenerator: FAKE_HELP_GENERATOR,
+            rootCommandName: SAMPLE_ROOT_COMMAND,
+            commandLine: "",
+            promptPhrase: "dummydummy"
+        });
+        (processor as any).mConfig = { untrustedConfigFilesMessage: message };
+        const result = await processor.invoke({
+            arguments: { _: [], $0: "", valid: true, throwImperative: true },
+            responseFormat: "json"
+        });
+        expect(result.success).toBe(false);
+        expect(writeStderr).not.toHaveBeenCalledWith(expect.stringContaining(message));
+        expect(result.stderr.toString()).toContain(`Warning: ${message}\n`);
+        expect(JSON.parse(writeStdout.mock.calls[0][0].toString()).stderr).toBe(result.stderr.toString());
+        expect(result.error.additionalDetails).toBe("More details!");
     });
 
     it("should handle the handler rejecting with a message", async () => {
@@ -1542,6 +1705,26 @@ describe("Command Processor", () => {
         };
         const commandResponse: ICommandResponse = await processor.invoke(parms);
         expect(commandResponse.data.commandValues[parm1Key]).toBe(parm1Value);
+    });
+
+    it("should include skipped config warnings keyed by file path in --show-inputs-only", async () => {
+        const skipped = { "/shared/zowe.config.json": "Untrusted directory." };
+        const processor = new CommandProcessor({
+            envVariablePrefix: ENV_VAR_PREFIX,
+            fullDefinition: SAMPLE_COMPLEX_COMMAND,
+            definition: SAMPLE_COMMAND_REAL_HANDLER,
+            helpGenerator: FAKE_HELP_GENERATOR,
+            rootCommandName: SAMPLE_ROOT_COMMAND,
+            commandLine: "",
+            promptPhrase: "dummydummy"
+        });
+        (processor as any).mConfig = { layers: [], untrustedConfigFiles: skipped };
+        const result = await processor.invoke({
+            arguments: { _: [], $0: "", valid: true, showInputsOnly: true },
+            silent: true
+        });
+        expect(result.success).toBe(true);
+        expect(result.data.untrustedConfigFiles).toEqual(skipped);
     });
 
     it("should display input value for simple parm when --show-inputs-only flag is set with a chained handler", async () => {
@@ -2348,6 +2531,108 @@ describe("Command Processor", () => {
         } finally {
             delete process.env.UNIT_TEST_ENV;
         }
+    });
+
+    describe("project config trust at command time", () => {
+        const configPath = "/project/zowe.config.json";
+        const warning = `Skipped ${configPath}`;
+        const question = "Trust project configuration in '/project' for current and future use " +
+            "across Zowe components? [y/N] ";
+        const stdinTTY = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
+        const stdoutTTY = Object.getOwnPropertyDescriptor(process.stdout, "isTTY");
+        let config: Config;
+        let reload: jest.MockedFunction<Config["reload"]>;
+
+        beforeEach(() => {
+            config = { untrustedConfigFiles: { [configPath]: warning }, untrustedConfigFilesMessage: warning } as unknown as Config;
+            reload = jest.fn();
+            config.reload = reload;
+            jest.spyOn(CliUtils, "getOptValuesFromConfig").mockReturnValue({});
+            jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            jest.spyOn(process.stderr, "write").mockImplementation(() => true);
+            Object.defineProperty(process.stdin, "isTTY", { value: true, configurable: true });
+            Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true });
+        });
+
+        afterEach(() => {
+            if (stdinTTY) Object.defineProperty(process.stdin, "isTTY", stdinTTY);
+            else delete process.stdin.isTTY;
+            if (stdoutTTY) Object.defineProperty(process.stdout, "isTTY", stdoutTTY);
+            else delete process.stdout.isTTY;
+        });
+
+        function processor(daemonContext?: ConstructorParameters<typeof CommandProcessor>[0]["daemonContext"]): CommandProcessor {
+            jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({ config, daemonContext } as ImperativeConfig);
+            return new CommandProcessor({
+                envVariablePrefix: ENV_VAR_PREFIX,
+                definition: SAMPLE_COMMAND_REAL_HANDLER,
+                helpGenerator: FAKE_HELP_GENERATOR,
+                rootCommandName: SAMPLE_ROOT_COMMAND,
+                commandLine: "",
+                promptPhrase: "dummydummy",
+                config,
+                daemonContext
+            });
+        }
+
+        it.each([[" Yes ", true], ["no", false], ["", false], [null, false]])(
+            "uses the local command response to handle %s", async (answer, trusted) => {
+                const readPrompt = jest.spyOn(CliUtils, "readPrompt").mockResolvedValue(answer);
+                reload.mockImplementation(async opts => {
+                    expect(await opts.trustPromptFn("/project")).toBe(trusted);
+                    if (trusted) {
+                        jest.replaceProperty(config, "untrustedConfigFilesMessage", "");
+                    }
+                });
+                const result = await processor().invoke({ arguments: { _: [], $0: "", valid: true }, responseFormat: "json" });
+                expect(result.success).toBe(true);
+                expect(result.error).toBeUndefined();
+                expect(result.stderr.toString()).toBe(trusted ? "" : `Warning: ${warning}\n`);
+                expect(process.stderr.write).not.toHaveBeenCalled();
+                expect(readPrompt).toHaveBeenCalledWith(question, undefined);
+            }
+        );
+
+        it.each(["stdin", "stdout"] as const)("does not prompt for local commands with redirected %s", async (stream) => {
+            Object.defineProperty(process[stream], "isTTY", { value: false });
+            const result = await processor().invoke({ arguments: { _: [], $0: "", valid: true } });
+            expect(reload).not.toHaveBeenCalled();
+            expect(result.success).toBe(true);
+            expect(result.stderr.toString()).toContain(`Warning: ${warning}\n`);
+            expect(process.stderr.write).toHaveBeenCalledWith(`Warning: ${warning}\n`);
+            expect(jest.mocked(process.stderr.write).mock.invocationCallOrder[0])
+                .toBeLessThan(jest.mocked(CliUtils.getOptValuesFromConfig).mock.invocationCallOrder[0]);
+        });
+
+        it("sends the prompt to the daemon client and uses the client's answer during reload", async () => {
+            Object.defineProperty(process.stdin, "isTTY", { value: false });
+            const socket = Object.assign(new EventEmitter(), { end: jest.fn(), write: jest.fn() });
+            socket.write.mockImplementation((frame: string) => {
+                if ("prompt" in JSON.parse(frame.trim())) {
+                    queueMicrotask(() => socket.emit("data", Buffer.from(JSON.stringify({ stdin: "yes" }))));
+                }
+            });
+            reload.mockImplementation(async opts => {
+                expect(await opts.trustPromptFn("/project")).toBe(true);
+            });
+            const result = await processor({ stream: socket as any, response: { interactive: true } })
+                .invoke({ arguments: { _: [], $0: "", valid: true }, responseFormat: "json" });
+            expect(result.success).toBe(true);
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(JSON.parse(socket.write.mock.calls[0][0].trim())).toEqual({ prompt: question });
+        });
+
+        it("reloads without a prompt for non-interactive daemon clients", async () => {
+            const socket = Object.assign(new EventEmitter(), { end: jest.fn(), write: jest.fn() });
+            const result = await processor({ stream: socket as any, response: { interactive: false } })
+                .invoke({ arguments: { _: [], $0: "", valid: true }, responseFormat: "json" });
+            expect(result.success).toBe(true);
+            expect(reload).toHaveBeenCalledWith({ trustPromptFn: undefined });
+            const frames = socket.write.mock.calls.map(([frame]) => JSON.parse(frame.trim()));
+            expect(JSON.parse(frames[0].stdout).stderr).toBe(`Warning: ${warning}\n`);
+            expect(frames.some(frame => "prompt" in frame || "stderr" in frame)).toBe(false);
+            expect(result.stderr.toString()).toBe(`Warning: ${warning}\n`);
+        });
     });
 
     it("should invoke the handler and process daemon response and use the environment file", async () => {

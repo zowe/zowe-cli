@@ -10,6 +10,7 @@
 */
 
 import { IConfigVault } from "./IConfigVault";
+import { TrustPromptFn } from "../TrustedConfigManager";
 
 export interface IConfigOpts {
     /**
@@ -24,6 +25,7 @@ export interface IConfigOpts {
 
     /**
      * Directory where project config files are located. Defaults to working directory.
+     * Trust checks apply to this directory and any parent directories searched.
      * Specify `false` to disable loading of project config files.
      */
     projectDir?: string | false;
@@ -37,4 +39,13 @@ export interface IConfigOpts {
      * Do not attempt to load the config, meant for when the config is broken
      */
     noLoad?: boolean;
+
+    /**
+     * Callback to ask whether an unrecognized directory containing a project config
+     * file should be trusted. May return a boolean or a promise of a boolean.
+     * Accepted directories are saved in the CLI home settings for future loads.
+     * If omitted, such directories are skipped. A directory containing both a team
+     * and user config is prompted for only once per load.
+     */
+    trustPromptFn?: TrustPromptFn;
 }
