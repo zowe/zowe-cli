@@ -2,6 +2,10 @@
 
 All notable changes to the Zowe CLI package will be documented in this file.
 
+## Recent Changes 
+
+- BugFix: Fixed an issue where `upload` commands would fail to upload members to uncataloged partitioned data sets. [TODO](TODO)
+
 ## `8.44.2`
 
 - BugFix: Updated the `tar` dependency for technical currency. [#3034](https://github.com/zowe/zowe-cli/pull/3034)

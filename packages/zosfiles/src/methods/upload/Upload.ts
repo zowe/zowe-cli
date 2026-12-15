@@ -354,12 +354,17 @@ export class Upload {
                 }
                 else {
                     // if loading to a physical sequential data set and multiple files found then error
-                    if (uploadFileList.length > 1) {
+                    if (uploadFileList.length > 1 && options.volume == null) {
                         throw new ImperativeError({
                             msg: ZosFilesMessages.uploadDirectoryToPhysicalSequentialDataSet.message
                         });
                     }
                 }
+            } else if (options.volume != null) {
+                // if listing returned no results, the data set may be uncataloged.
+                // If a member name is provided or we are uploading multiple files, then
+                // assume that we are uploading to a PDS.
+                isUploadToPds = memberName != null || uploadFileList.length > 1;
             }
         }
 
