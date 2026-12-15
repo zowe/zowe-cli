@@ -4,7 +4,7 @@ All notable changes to the Zowe CLI package will be documented in this file.
 
 ## Recent Changes 
 
-- BugFix: Fixed an issue where `upload` commands would fail to upload members to uncataloged partitioned data sets. [TODO](TODO)
+- BugFix: Fixed an issue where `upload` commands would fail to upload members to uncataloged partitioned data sets. [#3042](https://github.com/zowe/zowe-cli/pull/3042/changes)
 
 ## `8.44.2`
 
