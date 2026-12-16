@@ -553,6 +553,7 @@ export class CommandResponse implements ICommandResponseApi {
                     if (!Buffer.isBuffer(message)) {
                         msg = outer.formatMessage(msg.toString(), ...values) + "\n";
                     }
+                    msg = outer.sanitizeForTerminal(msg, process.stdout.isTTY);
                     outer.writeAndBufferStdout(msg);
                     return msg;
                 }
@@ -569,6 +570,7 @@ export class CommandResponse implements ICommandResponseApi {
                     if (!Buffer.isBuffer(message)) {
                         msg = outer.formatMessage(msg.toString(), ...values) + "\n";
                     }
+                    msg = outer.sanitizeForTerminal(msg, process.stderr.isTTY);
                     outer.writeAndBufferStderr(msg);
                     return msg;
                 }
@@ -1040,6 +1042,29 @@ export class CommandResponse implements ICommandResponseApi {
      */
     private formatMessage(msg: string, ...values: any[]): string {
         return TextUtils.formatMessage(msg, ...values);
+    }
+
+    /**
+     * Remove control characters from text that is about to be written to a terminal. Text from remote systems
+     * (for example, z/OS console responses) may embed escape sequences that rewrite the screen, set the window
+     * title, or otherwise manipulate the terminal. Only applied when the output is a terminal (or the daemon
+     * client's terminal); output that is piped or redirected is left untouched.
+     *
+     * Newline, carriage return, tab, and SGR (color/style) sequences are preserved because commands use them
+     * for legitimate formatting. All other C0 and C1 control characters, including ESC, are removed.
+     * @private
+     * @param {string} data - The text to sanitize
+     * @param {boolean} isTty - Whether the destination stream is a TTY
+     * @returns {string} - The sanitized text
+     * @memberof CommandResponse
+     */
+    private sanitizeForTerminal(data: string, isTty: boolean | undefined): string {
+        if (!isTty && this.mStream == null) {
+            return data;
+        }
+        // eslint-disable-next-line no-control-regex
+        return data.replace(/(\u001b\[[0-9;:]*m)|[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g,
+            (match, sgr) => sgr ?? "");
     }
 
     /**

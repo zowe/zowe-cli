@@ -2,6 +2,10 @@
 
 All notable changes to the Imperative package will be documented in this file.
 
+## Recent Changes
+
+- BugFix: Improved handling of special characters in command output written to a terminal. [#3047](https://github.com/zowe/zowe-cli/pull/3047)
+
 ## `8.44.1`
 
 - BugFix: Fixed warning and error messages not displayed in console before logger is initialized. [#3016](https://github.com/zowe/zowe-cli/pull/3016)

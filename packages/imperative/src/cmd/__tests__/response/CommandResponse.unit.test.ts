@@ -129,6 +129,41 @@ describe("Command Response", () => {
         jest.restoreAllMocks();
     });
 
+    describe("terminal control character sanitization", () => {
+        const malicious = "ok\u001b]0;pwned\u0007\u001b[2J\u009b31m\u0000line\ttab\r\n";
+        const sanitized = "ok]0;pwned[2J31mline\ttab\r\n";
+        const setTty = (stream: NodeJS.WriteStream, value: boolean | undefined) =>
+            Object.defineProperty(stream, "isTTY", { value, configurable: true });
+
+        afterEach(() => {
+            setTty(process.stdout, undefined);
+            setTty(process.stderr, undefined);
+        });
+
+        it("should strip control characters from console.log and console.error when output is a TTY", () => {
+            setTty(process.stdout, true);
+            setTty(process.stderr, true);
+            const response = new CommandResponse({ silent: true, responseFormat: "default" });
+            expect(response.console.log(malicious)).toBe(sanitized + "\n");
+            expect(response.console.error(malicious)).toBe(sanitized + "\n");
+            expect(response.buildJsonResponse().stdout.toString()).toBe(sanitized + "\n");
+        });
+
+        it("should preserve SGR color sequences on a TTY", () => {
+            setTty(process.stdout, true);
+            const response = new CommandResponse({ silent: true, responseFormat: "default" });
+            expect(response.console.log("\u001b[31mred\u001b[39m")).toBe("\u001b[31mred\u001b[39m\n");
+        });
+
+        it("should not modify output when it is not a TTY", () => {
+            setTty(process.stdout, false);
+            setTty(process.stderr, false);
+            const response = new CommandResponse({ silent: true, responseFormat: "default" });
+            expect(response.console.log(malicious)).toBe(malicious + "\n");
+            expect(response.console.error(malicious)).toBe(malicious + "\n");
+        });
+    });
+
     it("If we create a progress bar, an interval should be set to update the bar. " +
         "If we finish the bar, the interval should be stopped and no longer stored " +
         "in the command response. ", (done) => {  // eslint-disable-line jest/no-done-callback
