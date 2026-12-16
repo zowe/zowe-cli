@@ -4,7 +4,7 @@ All notable changes to the Zowe CLI package will be documented in this file.
 
 ## Recent Changes
 
-- BugFix: Improved the plain-text display of spool content in `zowe zos-jobs` commands. The JSON response is unchanged.
+- BugFix: Improved the plain-text display of spool content in `zowe zos-jobs` commands. The JSON response is unchanged. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
 
 ## `8.44.2`
 
