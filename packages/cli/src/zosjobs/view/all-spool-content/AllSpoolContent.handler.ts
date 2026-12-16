@@ -9,7 +9,7 @@
 *
 */
 
-import { IHandlerParameters } from "@zowe/imperative";
+import { IHandlerParameters, TextUtils } from "@zowe/imperative";
 import { IJob, GetJobs, IJobFile, ISpoolFile } from "@zowe/zos-jobs-for-zowe-sdk";
 import { ZosmfBaseHandler } from "@zowe/zosmf-for-zowe-sdk";
 
@@ -42,12 +42,13 @@ export default class AllSpoolContentHandler extends ZosmfBaseHandler {
             });
             if (spoolFile.procstep != null && spoolFile.procstep.length > 0) {
                 this.console.log("Spool file: %s (ID #%d, Step: %s, ProcStep: %s)",
-                    spoolFile.ddname, spoolFile.id, spoolFile.stepname, spoolFile.procstep);
+                    TextUtils.stripControlCharacters(spoolFile.ddname), spoolFile.id,
+                    TextUtils.stripControlCharacters(spoolFile.stepname), TextUtils.stripControlCharacters(spoolFile.procstep));
             } else {
                 this.console.log("Spool file: %s (ID #%d, Step: %s)",
-                    spoolFile.ddname, spoolFile.id, spoolFile.stepname);
+                    TextUtils.stripControlCharacters(spoolFile.ddname), spoolFile.id, TextUtils.stripControlCharacters(spoolFile.stepname));
             }
-            this.console.log(spoolContent);
+            this.console.log(TextUtils.stripControlCharacters(spoolContent));
             responseArray.push({
                 id: spoolFile.id,
                 ddName: spoolFile.ddname,

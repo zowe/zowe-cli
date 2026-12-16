@@ -134,6 +134,40 @@ describe("zos-jobs view all-spool-content handler", () => {
             { maxBufferedResponseBytes: undefined, maxDecompressedResponseBytes: undefined });
     });
 
+    it("should print spool file details and content as plain text", async () => {
+        const spoolFile = {
+            ...GetJobsData.SAMPLE_SPOOL_FILES[0],
+            ddname: "JES\u001b[2JMSGLG",
+            stepname: "JES2\u0007",
+            procstep: "PROC\u009b1A1"
+        };
+        const spoolContent = "LINE\u001b]0;title\u0007 ONE\r\n\tLINE\u0000 TWO\u001b[1A\u001b[2K\n";
+        GetJobs.getJob = jest.fn(async (_session, _jobid) => {
+            return GetJobsData.SAMPLE_COMPLETE_JOB;
+        });
+        GetJobs.getSpoolFilesForJob = jest.fn(async (_session, _jobid) => {
+            return [spoolFile];
+        });
+        GetJobs.getSpoolContent = jest.fn(async (_session, _spoolFile) => {
+            return spoolContent;
+        });
+        const params = mockHandlerParameters({
+            arguments: { ...UNIT_TEST_ZOSMF_PROF_OPTS, jobid: "JOB65536" },
+            positionals: ["zos-jobs", "view", "all-spool-content"],
+            definition: AllSpoolContentDefinition
+        });
+        params.response.console.log = jest.fn();
+        params.response.data.setObj = jest.fn();
+        const handler = new AllSpoolContentHandler.default();
+        await handler.process(params);
+        expect(params.response.console.log).toHaveBeenCalledTimes(2);
+        expect(params.response.console.log).toHaveBeenNthCalledWith(1, "Spool file: %s (ID #%d, Step: %s, ProcStep: %s)",
+            "JESMSGLG", spoolFile.id, "JES2", "PROC1");
+        expect(params.response.console.log).toHaveBeenNthCalledWith(2, "LINE ONE\r\n\tLINE TWO\n");
+        // The JSON response keeps the content as received
+        expect(params.response.data.setObj).toHaveBeenCalledWith([expect.objectContaining({ data: spoolContent })]);
+    });
+
     it("should not transform an error thrown from get jobs getJob API", async () => {
         const failMessage = "Something went wrong";
         let error;

@@ -30,6 +30,12 @@ export class TextUtils {
     public static readonly AVAILABLE_CHALK_COLORS = ["red", "magenta", "blue", "green", "grey", "yellow", "cyan"];
 
     /**
+     * Control characters other than tab, line feed, and carriage return
+     */
+    // eslint-disable-next-line no-control-regex
+    private static readonly CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;
+
+    /**
      * Get the recommended width to wrap text. You can specify a preferred width,
      * but this method width return
      * @param {number} preferredWidth - the width you would like  to use if supported
@@ -398,6 +404,22 @@ export class TextUtils {
         // Use optional chaining (?.) for safe access to trim(),
         // then check if the length of the trimmed string is greater than 0
         return (str?.trim().length ?? 0) > 0;
+    }
+
+    /**
+     * Remove ANSI escape sequences and control characters from text.
+     * Tab, line feed, and carriage return characters are kept.
+     * @param {string} text - the text to clean
+     * @returns {string} - the text without escape sequences or control characters.
+     *                     Null or undefined input is returned unchanged.
+     */
+    public static stripControlCharacters(text: string): string {
+        // Every escape sequence starts with a control character, so clean text needs no copy
+        if (text == null || text.search(TextUtils.CONTROL_CHARACTERS) === -1) {
+            return text;
+        }
+        const stripAnsi = require("strip-ansi");
+        return stripAnsi(text).replace(TextUtils.CONTROL_CHARACTERS, "");
     }
 
 }
