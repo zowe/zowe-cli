@@ -4,7 +4,7 @@ All notable changes to the Zowe z/OS USS SDK package will be documented in this 
 
 ## Recent Changes 
 
-- Added the `autoUpdate` field to the `ssh` profile schema. [#3044](https://github.com/zowe/zowe-cli/pull/3044)
+- Enhancement: Added the `autoUpdate` field to the `ssh` profile schema. [#3044](https://github.com/zowe/zowe-cli/pull/3044)
 
 ## `8.42.0`
 
