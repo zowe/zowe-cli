@@ -4,7 +4,7 @@ All notable changes to the Zowe CLI package will be documented in this file.
 
 ## Recent Changes
 
-- BugFix: Improved handling of special characters in `zowe zos-console` command output.
+- BugFix: Improved handling of special characters in `zowe zos-console` command output. [#3047](https://github.com/zowe/zowe-cli/pull/3047)
 
 ## `8.44.2`
 

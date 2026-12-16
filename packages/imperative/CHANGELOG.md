@@ -4,7 +4,7 @@ All notable changes to the Imperative package will be documented in this file.
 
 ## Recent Changes
 
-- BugFix: Improved handling of special characters in command output written to a terminal.
+- BugFix: Improved handling of special characters in command output written to a terminal. [#3047](https://github.com/zowe/zowe-cli/pull/3047)
 
 ## `8.44.1`
 
