@@ -416,7 +416,7 @@ export class CommandProcessor {
                 ? daemonRequest.interactive === true && this.mDaemonContext.stream != null
                 : process.stdin.isTTY && process.stdout.isTTY);
             if (daemonRequest || retrySkippedFiles && interactive) {
-                await cliConfig.reload({
+                await cliConfig?.reload({
                     trustPromptFn: interactive ? dir => CommandProcessor.promptForConfigTrust(prepareResponse, dir) : undefined
                 });
                 Censor.setCensoredOptions({
