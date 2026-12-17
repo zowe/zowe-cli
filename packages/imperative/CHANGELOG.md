@@ -4,6 +4,7 @@ All notable changes to the Imperative package will be documented in this file.
 
 ## `8.44.1`
 
+- BugFix: Continue installing the remaining plug-ins after a post-install hook fails, while still returning a nonzero exit status. [#2844](https://github.com/zowe/zowe-cli/issues/2844)
 - BugFix: Fixed warning and error messages not displayed in console before logger is initialized. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
 - **Breaking**: Updated config loading to skip project config files in world-writable directories and in directories that are not trusted. The checks run when project layers are loaded and again when a layer is repointed with `api.layers.activate`, and schema updates skip untrusted project layers. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
   - These checks can be bypassed with the `ZOWE_CONFIG_ALLOW_WORLD_WRITABLE` and `ZOWE_CONFIG_ALLOW_UNTRUSTED_DIRS` environment variables.

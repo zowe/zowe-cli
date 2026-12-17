@@ -14,6 +14,7 @@ import { Logger } from "../../../../../logger/";
 import { PMFConstants } from "../../utilities/PMFConstants";
 import { resolve } from "path";
 import { install } from "../../utilities/npm-interface";
+import { PluginPostInstallError } from "../../utilities/npm-interface/install";
 import { IPluginJson } from "../../doc/IPluginJson";
 import { IPluginJsonObject } from "../../doc/IPluginJsonObject";
 import { readFileSync } from "jsonfile";
@@ -21,6 +22,7 @@ import { ImperativeConfig, TextUtils } from "../../../../../utilities";
 import { ImperativeError } from "../../../../../error";
 import { runValidatePlugin } from "../../utilities/runValidatePlugin";
 import { NpmRegistryUtils } from "../../utilities/NpmFunctions";
+import { IssueSeverity, PluginIssues } from "../../utilities/PluginIssues";
 
 /**
  * The install command handler for cli plugin install.
@@ -73,6 +75,22 @@ export default class InstallHandler implements ICommandHandler {
         const chalk = TextUtils.chalk;
         const divider = "_______________________________________________________________";
         this.console.debug(`Root Directory: ${PMFConstants.instance.PLUGIN_INSTALL_LOCATION}`);
+
+        const postInstallErrors: PluginPostInstallError[] = [];
+        const installPlugin = async (...args: Parameters<typeof install>): Promise<string | null> => {
+            try {
+                return await install(...args);
+            } catch (error) {
+                if (!(error instanceof PluginPostInstallError)) {
+                    throw error;
+                }
+                const details = [error.message, error.causeErrors].filter(Boolean).join("\n");
+                PluginIssues.instance.recordIssue(error.pluginName, IssueSeverity.CMD_ERROR, details);
+                params.response.console.error(details);
+                postInstallErrors.push(error);
+                return null;
+            }
+        };
 
         if (params.arguments.plugin != null && params.arguments.plugin.length > 0 && typeof params.arguments.file !== "undefined") {
             throw new ImperativeError({
@@ -137,9 +155,12 @@ export default class InstallHandler implements ICommandHandler {
 
                             params.response.console.log(`\n${divider}`);
                             params.response.console.log("Location = " + packageInfo.location + "\n");
-                            const pluginName = await install(
+                            const pluginName = await installPlugin(
                                 packageArgument, registryInfo, true, params.arguments.verbose, params.arguments.allowScripts
                             );
+                            if (pluginName === null) {
+                                continue;
+                            }
                             if (params.arguments.verbose) {
                                 params.response.console.log(divider);
                             }
@@ -154,9 +175,12 @@ export default class InstallHandler implements ICommandHandler {
                         params.response.console.log(`\n${divider}`);
                         const registryInfo = NpmRegistryUtils.buildRegistryInfo(packageString, params.arguments.registry);
                         params.response.console.log("Location = " + registryInfo.location + "\n");
-                        const pluginName = await install(
+                        const pluginName = await installPlugin(
                             packageString, registryInfo, false, params.arguments.verbose, params.arguments.allowScripts
                         );
+                        if (pluginName === null) {
+                            continue;
+                        }
                         if (params.arguments.verbose) {
                             params.response.console.log(divider);
                         }
@@ -180,6 +204,12 @@ export default class InstallHandler implements ICommandHandler {
                     }
                 }
                 throw ImperativeError.newImpErrorFromExistingError(e, installResultMsg);
+            }
+            if (postInstallErrors.length > 0) {
+                throw new ImperativeError({
+                    msg: "One or more plug-in post-install actions failed.",
+                    additionalDetails: postInstallErrors.map((error) => error.additionalDetails).join("\n")
+                });
             }
         }
     }

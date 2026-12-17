@@ -35,6 +35,8 @@ import { HandlerResponse, IHandlerParameters } from "../../../../../cmd";
 import { Console } from "../../../../../console";
 import { ImperativeError } from "../../../../../error";
 import * as npmInterface from "../../../../src/plugins/utilities/npm-interface";
+import { PluginPostInstallError } from "../../../../src/plugins/utilities/npm-interface/install";
+import { IssueSeverity, PluginIssues } from "../../../../src/plugins/utilities/PluginIssues";
 import * as validatePlugin from "../../../../src/plugins/utilities/runValidatePlugin";
 import InstallHandler from "../../../../src/plugins/cmd/install/install.handler";
 import { IPluginJson } from "../../../../src/plugins/doc/IPluginJson";
@@ -320,6 +322,32 @@ describe("Plugin Management Facility install handler", () => {
         wasInstallCallValid(params.arguments.plugin[2], packageRegistry);
 
         wasInstallSuccessful(params);
+    });
+
+    it.each(["arguments", "file"])("should continue installing plugins after a post-install failure when using %s", async (source) => {
+        const params = getIHandlerParametersObject();
+        if (source === "arguments") {
+            params.arguments.plugin = [packageName, packageName2];
+        } else {
+            params.arguments.file = "plugins.json";
+            mocks.readFileSync.mockReturnValueOnce({
+                [packageName]: { package: packageName, version: packageVersion },
+                [packageName2]: { package: packageName2, version: packageVersion2 }
+            });
+        }
+        const hookError = new PluginPostInstallError(packageName, new Error("The hook failed"));
+        mocks.install.mockRejectedValueOnce(hookError).mockResolvedValueOnce(packageName2);
+        const recordIssue = jest.spyOn(PluginIssues.instance, "recordIssue").mockImplementation();
+
+        try {
+            await expect(new InstallHandler().process(params)).rejects.toThrow(/post-install actions failed/);
+            expect(mocks.install).toHaveBeenCalledTimes(2);
+            expect(recordIssue).toHaveBeenCalledWith(packageName, IssueSeverity.CMD_ERROR, expect.stringContaining("The hook failed"));
+            expect(mocks.runValidatePlugin).toHaveBeenCalledTimes(1);
+            expect(mocks.runValidatePlugin).toHaveBeenCalledWith(packageName2);
+        } finally {
+            recordIssue.mockRestore();
+        }
     });
 
     it("should return with proper message when install from empty plugins.json", async () => {
