@@ -4,7 +4,7 @@ All notable changes to the Zowe z/OS USS SDK package will be documented in this 
 
 ## Recent Changes
 
-- BugFix: Fixed an issue where the process could crash when an SSH server refused to open a shell session in the `zowe zos-uss issue ssh` command. It now fails with an error message instead. [#3048](https://github.com/zowe/zowe-cli/pull/3048)
+- BugFix: Fixed an issue where the process could crash when an SSH server refused to open a shell session when using the `zowe zos-uss issue ssh` command. It now fails with an error message instead. [#3048](https://github.com/zowe/zowe-cli/pull/3048)
 
 ## `8.42.0`
 
