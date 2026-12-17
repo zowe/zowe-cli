@@ -153,7 +153,6 @@ export class SshSession {
         description: "Used by Zowe Explorer. " +
         "False prevents automatic deployment of the zo server binary for this profile when the remote version is outdated.",
         type: "boolean",
-        defaultValue: false,
         group: SshSession.SSH_CONNECTION_OPTION_GROUP
     };
 
