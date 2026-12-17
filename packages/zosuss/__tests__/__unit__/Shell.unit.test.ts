@@ -11,6 +11,7 @@
 
 /* eslint-disable jest/expect-expect */
 import { Client } from "ssh2";
+import { ImperativeError } from "@zowe/imperative";
 import { Shell } from "../../src/Shell";
 import { SshSession } from "../../src/SshSession";
 import { SshKnownHosts } from "../../src/SshKnownHosts";
@@ -502,6 +503,25 @@ describe("Shell", () => {
     });
 
     describe("Error handling", () => {
+        it("should reject instead of throwing when the shell channel fails to open", async () => {
+            mockShell.mockImplementationOnce((callback) => {
+                callback(new Error("Channel open failure"), undefined);
+            });
+            let caughtError;
+
+            try {
+                await Shell.executeSsh(fakeSshSession, "commandtest", stdoutHandler);
+            } catch (error) {
+                caughtError = error;
+            }
+
+            expect(mockShell).toHaveBeenCalled();
+            expect(caughtError).toBeInstanceOf(ImperativeError);
+            expect(caughtError.message).toContain(ZosUssMessages.unexpected.message);
+            expect(caughtError.message).toContain("Channel open failure");
+            expect(mockClient.end).toHaveBeenCalled();
+        });
+
         it("should fail when password is expired", async () => {
             mockShell.mockImplementationOnce((callback) => {
                 callback(null, mockStream);
