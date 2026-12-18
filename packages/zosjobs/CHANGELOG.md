@@ -4,6 +4,7 @@ All notable changes to the Zowe z/OS jobs SDK package will be documented in this
 
 ## Recent Changes
 
+- BugFix: Fixed an issue where requests for jobs with `#` in their name could fail on direct z/OSMF connections because the `#` was not encoded in the request URI. [#3054](https://github.com/zowe/zowe-cli/pull/3054)
 - Enhancement: Added an optional `limits` parameter with `maxBufferedResponseBytes` and `maxDecompressedResponseBytes` options to the `GetJobs.getJcl`, `getJclForJob`, `getJclCommon`, `getSpoolContent`, `getSpoolContentById`, and `getSpoolContentCommon` functions. JCL and spool content responses larger than the new 64 MiB default limits can now be retrieved by raising them. [#3015](https://github.com/zowe/zowe-cli/pull/3015)
 
 ## `7.29.33`
