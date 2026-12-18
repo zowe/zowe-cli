@@ -4051,6 +4051,85 @@ describe("z/OS Files - Download", () => {
             expect(ioWriteStreamSpy).toHaveBeenCalledTimes(1);
             expect(ioWriteStreamSpy).toHaveBeenCalledWith(destination);
         });
+
+        it("should not delete existing file when ussFile download fails", async () => {
+            let response;
+            let caughtError;
+            const file = "existing/ussfile.txt";
+            const ioDeleteSpy = jest.spyOn(IO, "deleteFile").mockImplementation(() => null);
+
+            existsSyncSpy.mockReturnValue(true);
+
+            const dummyError = new Error("Connection lost");
+            zosmfGetFullSpy.mockRejectedValueOnce(dummyError);
+
+            try {
+                response = await Download.ussFile(dummySession, ussname, { file, overwrite: true });
+            } catch (e) {
+                caughtError = e;
+            }
+
+            expect(response).toBeUndefined();
+            expect(caughtError).toEqual(dummyError);
+            expect(existsSyncSpy).toHaveBeenCalledWith(file);
+            expect(ioDeleteSpy).not.toHaveBeenCalled();
+
+            ioDeleteSpy.mockRestore();
+        });
+
+        it("should delete new file and destroy stream when ussFile download fails", async () => {
+            let response;
+            let caughtError;
+            const file = "new/ussfile.txt";
+            const destroySpy = jest.fn();
+            ioWriteStreamSpy.mockReturnValueOnce({ destroy: destroySpy } as any);
+            const ioDeleteSpy = jest.spyOn(IO, "deleteFile").mockImplementation(() => null);
+
+            existsSyncSpy.mockReturnValue(false);
+
+            const dummyError = new Error("Broken symlink");
+            zosmfGetFullSpy.mockRejectedValueOnce(dummyError);
+
+            try {
+                response = await Download.ussFile(dummySession, ussname, { file });
+            } catch (e) {
+                caughtError = e;
+            }
+
+            expect(response).toBeUndefined();
+            expect(caughtError).toEqual(dummyError);
+            expect(existsSyncSpy).toHaveBeenCalledWith(file);
+            expect(destroySpy).toHaveBeenCalledTimes(1);
+            expect(ioDeleteSpy).toHaveBeenCalledTimes(1);
+            expect(ioDeleteSpy).toHaveBeenCalledWith(file);
+
+            ioDeleteSpy.mockRestore();
+        });
+
+        it("should not create write stream when applyTaggedEncoding fails", async () => {
+            let response;
+            let caughtError;
+            const file = "new/ussfile.txt";
+            const ioDeleteSpy = jest.spyOn(IO, "deleteFile").mockImplementation(() => null);
+            const dummyError = new Error("chtag failed on broken symlink");
+            putUSSPayloadSpy.mockRejectedValueOnce(dummyError);
+
+            existsSyncSpy.mockReturnValue(false);
+
+            try {
+                response = await Download.ussFile(dummySession, ussname, { file });
+            } catch (e) {
+                caughtError = e;
+            }
+
+            expect(response).toBeUndefined();
+            expect(caughtError).toEqual(dummyError);
+            expect(ioCreateDirSpy).not.toHaveBeenCalled();
+            expect(ioWriteStreamSpy).not.toHaveBeenCalled();
+            expect(ioDeleteSpy).not.toHaveBeenCalled();
+
+            ioDeleteSpy.mockRestore();
+        });
     });
 
     describe("USS Directory", () => {

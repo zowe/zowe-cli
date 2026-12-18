@@ -16,6 +16,7 @@ import {
 
 import { posix, win32, join, relative } from "path";
 import * as fs from "fs";
+import { Writable } from "stream";
 import * as util from "util";
 
 import { ZosmfRestClient, ZosmfHeaders, asyncPool } from "@zowe/core-for-zowe-sdk";
@@ -669,16 +670,20 @@ export class Download {
         ImperativeExpect.toNotBeEqual(options.record, true, ZosFilesMessages.unsupportedDataType.message);
         ImperativeExpect.toNotBeNullOrUndefined(session);
 
-        try {
-            let destination: string;
+        let destination: string;
+        let existedBefore = false;
+        let downloadStarted = false;
+        let writeStream: Writable;
 
+        try {
             // By default, apiResponse is empty when downloading
             const apiResponse: any = {};
 
             if (options.stream == null) {
                 destination = options.file || posix.normalize(posix.basename(ussFileName));
+                existedBefore = IO.existsSync(destination);
 
-                if (IO.existsSync(destination) && !options.overwrite) {
+                if (existedBefore && !options.overwrite) {
                     return {
                         success: true,
                         commandResponse: util.format(ZosFilesMessages.ussFileDownloadSkipped.message, destination),
@@ -686,11 +691,8 @@ export class Download {
                     };
                 }
 
-                IO.createDirsSyncFromFilePath(destination);
                 apiResponse.destination = destination;
             }
-
-            const writeStream = options.stream ?? IO.createWriteStream(destination);
 
             if(options.attributes)
             {
@@ -701,6 +703,15 @@ export class Download {
             // If data type is not defined by user via encoding flag or attributes file, check for USS tags
             if (options.binary == null && options.encoding == null) {
                 await Utilities.applyTaggedEncoding(session, ussFileName, options);
+            }
+
+            if (options.stream == null) {
+                IO.createDirsSyncFromFilePath(destination);
+            }
+
+            writeStream = options.stream ?? IO.createWriteStream(destination);
+            if (options.stream == null) {
+                downloadStarted = true;
             }
 
             // Get a proper destination for the file to be downloaded
@@ -746,6 +757,19 @@ export class Download {
             };
         } catch (error) {
             Logger.getAppLogger().error(error);
+
+            // Only delete the file if it did not exist before and error occurred during download
+            if (destination != null && downloadStarted && !existedBefore) {
+                try {
+                    if (typeof (writeStream as any)?.destroy === "function") {
+                        (writeStream as any).destroy();
+                    }
+                    IO.deleteFile(destination);
+                } catch (deleteError) {
+                    Logger.getAppLogger().warn(`Failed to clean up partially downloaded file ${destination}: ${deleteError.message}`);
+                }
+            }
+
             throw error;
         }
     }
