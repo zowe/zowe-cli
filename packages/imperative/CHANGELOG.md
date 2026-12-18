@@ -4,6 +4,7 @@ All notable changes to the Imperative package will be documented in this file.
 
 ## Recent Changes
 
+- BugFix: Updated the `EncodeUri.encUriPathForZos` and `EncodeUri.encUriPathForUss` functions to encode the `#` character for every session, not only when connecting through API ML. An unencoded `#` ends the path of a request URI. [#3054](https://github.com/zowe/zowe-cli/pull/3054)
 - BugFix: Improved handling of command argument values in log messages and diagnostic output. [#3020](https://github.com/zowe/zowe-cli/pull/3020)
 - Enhancement: Added the `maxBufferedResponseBytes` and `maxDecompressedResponseBytes` options to the `IRestOptions` and `IOptionsFullResponse` interfaces, with defaults in `RestConstants`, to bound memory used by REST responses. `CompressionUtils.decompressBuffer` and `CompressionUtils.decompressStream` also take a decompressed-output limit. [#3015](https://github.com/zowe/zowe-cli/pull/3015)
 - Enhancement: Added an optional `limits` parameter to `RestClient.getExpectString` and an optional `maxBytes` limit to the `BufferBuilder` class constructor so callers can set response size limits for buffered requests and in-memory stream collection. [#3015](https://github.com/zowe/zowe-cli/pull/3015)

@@ -29,22 +29,15 @@ describe("EncodeUri tests", () => {
     });
 
     describe("encUriPathForZos tests", () => {
-        it("should encode no special characters for a zos URI path with zosmf", () => {
+        it.each([
+            ["zosmf", zosmfSession],
+            ["apiml", apimlSession]
+        ])("should encode only # for a zos URI path with %s", (_sessionType, session) => {
             const zosBaseUri = ZosFilesConstants.RESOURCE + ZosFilesConstants.RES_USS_FILES;
-            const zosSpecialChars = "@$-#";
-            const suppliedUri = zosBaseUri + `/-(VOL99)/ALPHA.12345.JCL(TEST${zosSpecialChars})`;
+            const suppliedUri = zosBaseUri + "/-(VOL99)/ALPHA.#12345.JCL(TEST@$-#)";
+            const expectedUri = zosBaseUri + "/-(VOL99)/ALPHA.%2312345.JCL(TEST@$-%23)";
 
-            const encodedUri = EncodeUri.encUriPathForZos(zosmfSession, suppliedUri);
-            expect(encodedUri).toEqual(suppliedUri);
-        });
-
-        it("should encode only # for a zos URI path with apiml", () => {
-            const zosBaseUri = ZosFilesConstants.RESOURCE + ZosFilesConstants.RES_USS_FILES;
-            const zosSpecialChars = "@$-#";
-            const suppliedUri = zosBaseUri + `/-(VOL99)/ALPHA.12345.JCL(TEST${zosSpecialChars})`;
-            const expectedUri = zosBaseUri + "/-(VOL99)/ALPHA.12345.JCL(TEST@$-%23)";
-
-            const encodedUri = EncodeUri.encUriPathForZos(apimlSession, suppliedUri);
+            const encodedUri = EncodeUri.encUriPathForZos(session, suppliedUri);
             expect(encodedUri).toEqual(expectedUri);
         });
     }); // end encUriPathForZos
@@ -53,7 +46,7 @@ describe("EncodeUri tests", () => {
         it("should encode a small subset of special characters for a uss URI path with zosmf", () => {
             const normalUriChars = ussBaseUri + "/some/dir/file";
             const suppliedUri = normalUriChars + ussSpecialChars;
-            const expectedUri = normalUriChars + "-=~,.!:'&$@*_%25%20%2B%3F#;<>[]^{|}";
+            const expectedUri = normalUriChars + "-=~,.!:'&$@*_%25%20%2B%3F%23;<>[]^{|}";
 
             const encodedUri = EncodeUri.encUriPathForUss(zosmfSession, suppliedUri);
             expect(encodedUri).toEqual(expectedUri);

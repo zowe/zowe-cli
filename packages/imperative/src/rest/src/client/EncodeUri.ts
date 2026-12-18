@@ -34,13 +34,9 @@ export class EncodeUri {
      * @param {string} zosUriPath - the URI path to encode
      */
     public static encUriPathForZos(session: AbstractSession, zosUriPath: string) {
-        if (EncodeUri.shouldEncodeForApiml(session)) {
-            // zosmf works with # encoded or unencoded, but
-            // APIML fails with a 400 error unless # is encoded.
-            Logger.getImperativeLogger().info("Encoding '#' in a z/OS URI path for API-ML");
-            return zosUriPath.replaceAll("#", "%23");
-        }
-        return zosUriPath;
+        // A # starts the fragment of a URI, so it is not valid in a URI path.
+        // Without encoding, the path ends at the location of the #.
+        return zosUriPath.replaceAll("#", "%23");
     }
 
     /**
@@ -103,6 +99,10 @@ export class EncodeUri {
                     // Without encoding, a ? truncates a file name at the location of the ? in both apiml and zosmf
                     encodedUriPath += "%3F";
                     break;
+                case "#":
+                    // Without encoding, a # starts a URI fragment, which truncates a file name at the location of the #
+                    encodedUriPath += "%23";
+                    break;
                 default:
                     if (encodeForApiml) {
                         encodedUriPath += EncodeUri.encCharOnlyForApiml(nextChar);
@@ -142,9 +142,6 @@ export class EncodeUri {
     private static encCharOnlyForApiml(charToEncode: string): string {
         let encodedChar = charToEncode;
         switch (charToEncode) {
-            case "#":
-                encodedChar = "%23";
-                break;
             case ";":
                 encodedChar = "%3B";
                 break;
