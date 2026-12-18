@@ -339,6 +339,21 @@ describe("TeamConfig ProfileInfo tests", () => {
             const teamConfig: Config = profInfo.getTeamConfig();
             expect(teamConfig).not.toBeNull();
             expect(teamConfig.exists).toBe(true);
+            expect(teamConfig.isLocked()).toBe(false);
+        });
+
+        it("should pass the lockConfig option through to the team config", async () => {
+            const profInfo = createNewProfInfo(teamProjDir, { lockConfig: true });
+            await profInfo.readProfilesFromDisk();
+
+            expect(profInfo.getTeamConfig().isLocked()).toBe(true);
+        });
+
+        it("should let the lockConfig option for readProfilesFromDisk override the ProfileInfo option", async () => {
+            const profInfo = createNewProfInfo(teamProjDir, { lockConfig: true });
+            await profInfo.readProfilesFromDisk({ lockConfig: false });
+
+            expect(profInfo.getTeamConfig().isLocked()).toBe(false);
         });
 
         it("should successfully read a team config from a starting directory", async () => {

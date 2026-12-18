@@ -191,10 +191,11 @@ export class Imperative {
 
             // Load the base config, save any error from config load
             const configAppName = ImperativeConfig.instance.findPackageBinName() ? this.mRootCommandName : config.name;
+            const lockConfig = AppSettings.instance.getNamespace("lockConfig") === true;
 
             try {
                 ImperativeConfig.instance.config = await Config.load(configAppName,
-                    { homeDir: ImperativeConfig.instance.cliHome, ignoreErrors }
+                    { homeDir: ImperativeConfig.instance.cliHome, ignoreErrors, lockConfig }
                 );
             } catch (err) {
                 delayedConfigLoadError = err;
@@ -243,6 +244,7 @@ export class Imperative {
                         {
                             homeDir: ImperativeConfig.instance.cliHome,
                             ignoreErrors,
+                            lockConfig,
                             noLoad: true
                         }
                     );

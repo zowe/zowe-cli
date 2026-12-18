@@ -97,6 +97,11 @@ export class Config {
      */
     private mTrustPromptFn?: TrustPromptFn;
 
+    /**
+     * Whether edits to config files are blocked
+     */
+    private mLockConfig = false;
+
     private mTrustWarnings = new Map<string, string | undefined>();
     private mUntrustedConfigFiles: Record<string, string> = {};
 
@@ -193,6 +198,7 @@ export class Config {
         myNewConfig.mVault = opts.vault;
         myNewConfig.mSecure = {};
         myNewConfig.mTrustPromptFn = opts.trustPromptFn;
+        myNewConfig.mLockConfig = opts.lockConfig === true;
 
         // Populate configuration file layers
         await myNewConfig.reload(opts);
@@ -278,6 +284,13 @@ export class Config {
      * @param allLayers Specify true to save all config layers instead of only the active one
      */
     public async save(allLayers?: boolean) {
+        // Check lockConfig before saving anything so that a rejected save does not update the vault
+        for (const currLayer of this.mLayers) {
+            if (allLayers || currLayer.user === this.mActive.user && currLayer.global === this.mActive.global) {
+                this.api.layers.checkLock(currLayer);
+            }
+        }
+
         // Save secure fields
         await this.api.secure.save(allLayers);
 
@@ -294,6 +307,16 @@ export class Config {
                 throw new ImperativeError({ msg: `An unexpected error occurred during config save: ${e.message}` });
             }
         }
+    }
+
+    // _______________________________________________________________________
+    /**
+     * Check whether edits to config files are blocked by the `lockConfig`
+     * option passed to {@link Config.load}.
+     * @returns true if config edits are blocked
+     */
+    public isLocked(): boolean {
+        return this.mLockConfig;
     }
 
     // _______________________________________________________________________

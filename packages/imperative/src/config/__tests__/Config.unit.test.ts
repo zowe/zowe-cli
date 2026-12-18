@@ -207,6 +207,126 @@ describe("Config tests", () => {
         });
     });
 
+    describe("lockConfig option", () => {
+        let tempDir: string;
+        let homeDir: string;
+        let configPath: string;
+        let store: Map<string, string>;
+        let vault: { load: (key: string) => Promise<string>; save: (key: string, value: string) => Promise<void> };
+        const initialConfig = JSON.stringify({
+            profiles: { test: { type: "zosmf", properties: { host: "example.test" }, secure: ["password"] } },
+            defaults: { zosmf: "test" }
+        }, null, 4);
+        const lockError = "because config edits are not allowed by the 'lockConfig' setting";
+
+        beforeEach(() => {
+            // Config.load resolves projectDir with realpathSync.native, which expands Windows 8.3 short names (e.g. RUNNER~1)
+            tempDir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "zowe-config-lock-")));
+            homeDir = path.join(tempDir, "home");
+            fs.mkdirSync(homeDir);
+            configPath = path.join(tempDir, `${MY_APP}.config.json`);
+            fs.writeFileSync(configPath, initialConfig);
+            store = new Map<string, string>();
+            vault = {
+                load: async (key: string) => store.get(key),
+                save: async (key: string, value: string) => { store.set(key, value); }
+            };
+            // Saving to the vault emits a Zowe event, which reads extenders.json from the real Zowe home
+            jest.spyOn(EventOperator, "getZoweProcessor").mockReturnValue({ emitZoweEvent: jest.fn() } as unknown as EventProcessor);
+        });
+
+        afterEach(() => {
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        });
+
+        it.each([
+            ["is not specified", undefined, false],
+            ["is false", false, false],
+            ["is true", true, true]
+        ])("should report the lock status when lockConfig %s", async (_desc, lockConfig, expected) => {
+            const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, lockConfig });
+            expect(config.isLocked()).toBe(expected);
+        });
+
+        it("should keep the lock status after reload", async () => {
+            const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, lockConfig: true });
+            await config.reload({ projectDir: tempDir, homeDir });
+            expect(config.isLocked()).toBe(true);
+        });
+
+        it("should save a secure value for a property that is already listed as secure", async () => {
+            const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, vault, lockConfig: true });
+            config.set("profiles.test.properties.password", "secret", { secure: true });
+            await config.save();
+
+            expect(fs.readFileSync(configPath, "utf8")).toEqual(initialConfig);
+            expect(JSON.parse(store.get(ConfigConstants.SECURE_ACCT))).toEqual({
+                [configPath]: { "profiles.test.properties.password": "secret" }
+            });
+        });
+
+        it("should save a secure value when the config file has different formatting and comments", async () => {
+            const commented = "// managed by admin\n" + JSON.stringify(JSON.parse(initialConfig));
+            fs.writeFileSync(configPath, commented);
+            const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, vault, lockConfig: true });
+            config.set("profiles.test.properties.password", "secret", { secure: true });
+            await config.save();
+
+            expect(fs.readFileSync(configPath, "utf8")).toEqual(commented);
+            expect(store.has(ConfigConstants.SECURE_ACCT)).toBe(true);
+        });
+
+        it("should save all layers when only secure values changed and other layers do not exist", async () => {
+            const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, vault, lockConfig: true });
+            config.set("profiles.test.properties.password", "secret", { secure: true });
+            await config.save(true);
+
+            expect(fs.readdirSync(tempDir).sort()).toEqual(["home", `${MY_APP}.config.json`]);
+            expect(fs.readdirSync(homeDir)).toEqual([]);
+            expect(fs.readFileSync(configPath, "utf8")).toEqual(initialConfig);
+        });
+
+        it.each([
+            ["a non-secure property is changed", (config: Config) => config.set("profiles.test.properties.host", "changed.test")],
+            ["a new secure property is added", (config: Config) => config.set("profiles.test.properties.user", "admin", { secure: true })],
+            ["a property is deleted", (config: Config) => config.delete("profiles.test.properties.host")]
+        ])("should throw without updating the file or vault when %s", async (_desc, edit) => {
+            const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, vault, lockConfig: true });
+            config.set("profiles.test.properties.password", "secret", { secure: true });
+            edit(config);
+
+            await expect(config.save()).rejects.toThrow(`Refusing to write "${configPath}" ${lockError}`);
+            expect(fs.readFileSync(configPath, "utf8")).toEqual(initialConfig);
+            expect(store.size).toBe(0);
+        });
+
+        it("should throw without creating a file when initializing a new config", async () => {
+            const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, vault, lockConfig: true });
+            config.api.layers.activate(false, true);
+            config.api.layers.merge({ profiles: { base: { type: "base", properties: { host: "example.test" } } }, defaults: {} });
+
+            const globalPath = path.join(homeDir, `${MY_APP}.config.json`);
+            await expect(config.save()).rejects.toThrow(`Refusing to write "${globalPath}" ${lockError}`);
+            expect(fs.existsSync(globalPath)).toBe(false);
+        });
+
+        it("should throw when writing a layer directly", async () => {
+            const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, lockConfig: true });
+            config.api.layers.set({ profiles: {}, defaults: {} });
+
+            expect(() => config.api.layers.write()).toThrow(`Refusing to write "${configPath}" ${lockError}`);
+            expect(fs.readFileSync(configPath, "utf8")).toEqual(initialConfig);
+        });
+
+        it("should save property changes when lockConfig is false", async () => {
+            const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, lockConfig: false });
+            config.set("profiles.test.properties.host", "changed.test");
+            await config.save();
+
+            expect(JSON.parse(fs.readFileSync(configPath, "utf8")).profiles.test.properties.host).toBe("changed.test");
+        });
+    });
+
     describe("schema write containment", () => {
         let tempDir: string;
         let projectDir: string;

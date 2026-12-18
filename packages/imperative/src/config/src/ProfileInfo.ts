@@ -144,6 +144,7 @@ export class ProfileInfo {
     private mAppName: string = null;
     private mImpLogger: Logger = null;
     private mOverrideWithEnv: boolean = false;
+    private mLockConfig: boolean = false;
 
     private mHasValidSchema: boolean = false;
     /**
@@ -174,6 +175,8 @@ export class ProfileInfo {
         if (profInfoOpts?.overrideWithEnv) {
             this.mOverrideWithEnv = profInfoOpts.overrideWithEnv;
         }
+
+        this.mLockConfig = profInfoOpts?.lockConfig === true;
 
         this.mCredentials = new ProfileCredentials(this, profInfoOpts);
 
@@ -887,7 +890,11 @@ export class ProfileInfo {
      *        The optional choices related to reading a team configuration.
      */
     public async readProfilesFromDisk(teamCfgOpts?: IConfigOpts) {
-        this.mLoadedConfig = await Config.load(this.mAppName, { homeDir: ImperativeConfig.instance.cliHome, ...teamCfgOpts });
+        this.mLoadedConfig = await Config.load(this.mAppName, {
+            homeDir: ImperativeConfig.instance.cliHome,
+            ...teamCfgOpts,
+            lockConfig: teamCfgOpts?.lockConfig ?? this.mLockConfig
+        });
 
         try {
             if (this.mCredentials.isSecured) {

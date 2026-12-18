@@ -96,6 +96,46 @@ export class ConfigLayers extends ConfigApi {
             });
         }
 
+        const layerCloned = this.prepareForWrite(layer);
+
+        // When config is locked, the file on disk already has the same content, so there is nothing to write
+        if (this.mConfig.isLocked()) {
+            this.assertUnchanged(layer, layerCloned.properties);
+            return;
+        }
+
+        // Write the layer
+        try {
+            fs.writeFileSync(layer.path, JSONC.stringify(layerCloned.properties, null, ConfigConstants.INDENT));
+        } catch (e) {
+            throw new ImperativeError({ msg: `error writing "${layer.path}": ${e.message}` });
+        }
+        layer.exists = true;
+    }
+
+    // _______________________________________________________________________
+    /**
+     * Throw an error if the `lockConfig` setting is enabled and writing a
+     * config layer would change its file on disk. Secure values are stored in
+     * the vault rather than the file, so changing them is allowed as long as
+     * the list of secure fields does not change.
+     *
+     * @internal
+     * @param opts The user and global flags that indicate which of the four
+     *             config files (aka layers) is to be checked.
+     */
+    public checkLock(opts?: { user: boolean; global: boolean }) {
+        if (!this.mConfig.isLocked()) return;
+        const layer = opts ? this.mConfig.findLayer(opts.user, opts.global) : this.mConfig.layerActive();
+        this.assertUnchanged(layer, this.prepareForWrite(layer).properties);
+    }
+
+    /**
+     * Clone a layer and convert it to the form that is written to disk.
+     * Secure values are moved to the secure cache, and resolved environment
+     * variables are replaced with their references.
+     */
+    private prepareForWrite(layer: IConfigLayer): IConfigLayer {
         // Typecasting because of this issue: https://github.com/kaelzhang/node-comment-json/issues/42
         const layerCloned = JSONC.parse(JSONC.stringify(layer, null, ConfigConstants.INDENT)) as any;
         // Write environment variable references to disk without changing the resolved values in memory
@@ -105,14 +145,35 @@ export class ConfigLayers extends ConfigApi {
             );
         }
         this.mConfig.api.secure.cacheAndPrune(layerCloned);
+        return layerCloned;
+    }
 
-        // Write the layer
+    /**
+     * Throw an error unless the layer file exists on disk with JSON content
+     * equal to the specified properties. Comments and formatting are ignored.
+     */
+    private assertUnchanged(layer: IConfigLayer, properties: IConfig) {
+        let onDisk: any;
         try {
-            fs.writeFileSync(layer.path, JSONC.stringify(layerCloned.properties, null, ConfigConstants.INDENT));
-        } catch (e) {
-            throw new ImperativeError({ msg: `error writing "${layer.path}": ${e.message}` });
+            onDisk = JSONC.parse(fs.readFileSync(layer.path, "utf-8"));
+        } catch (err) {
+            // A missing file is equivalent to an empty layer, so saving an empty layer is still allowed
+            onDisk = err.code === "ENOENT" ? {} : undefined;
         }
-        layer.exists = true;
+        if (onDisk != null && typeof onDisk === "object") {
+            // Match the defaults that are populated when a layer is read
+            onDisk.profiles = onDisk.profiles || {};
+            onDisk.defaults = onDisk.defaults || {};
+        }
+        // Round trip through JSON to drop comment metadata and undefined values before comparing
+        const normalize = (value: unknown) => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+        if (!lodash.isEqual(normalize(onDisk), normalize(properties))) {
+            throw new ImperativeError({
+                msg: `Refusing to write "${layer.path}" because config edits are not allowed by the 'lockConfig' setting. ` +
+                    "Only secure values of properties that are already listed as secure can be updated.",
+                suppressDump: true
+            });
+        }
     }
 
     // _______________________________________________________________________

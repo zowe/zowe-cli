@@ -2,6 +2,12 @@
 
 All notable changes to the Imperative package will be documented in this file.
 
+## Recent Changes
+
+- Enhancement: Added the `lockConfig` setting to `~/.zowe/settings/imperative.json` to block edits to config files. When set to `true`, commands such as `zowe config init` and `zowe config set` fail if any config file on disk would change. Secure credentials can still be stored in the vault for properties that are already listed as secure.
+  - Applications can pass the `lockConfig` option to the `Config.load` method or the `ProfileInfo` constructor. Imperative CLIs load this option from app settings automatically.
+  - Added the `Config.isLocked` method to check whether config edits are blocked.
+
 ## `8.44.1`
 
 - BugFix: Fixed warning and error messages not displayed in console before logger is initialized. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
