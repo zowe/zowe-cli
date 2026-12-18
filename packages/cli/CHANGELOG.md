@@ -2,6 +2,10 @@
 
 All notable changes to the Zowe CLI package will be documented in this file.
 
+## Recent Changes
+
+- BugFix: Fixed an issue where `zos-files` and `zos-jobs` commands could fail on direct z/OSMF connections for data sets, members, USS files, and jobs with `#` in their name. [#3053](https://github.com/zowe/zowe-cli/pull/3053)
+
 ## `8.45.0` 
 
 - Enhancement: Added the `autoUpdate` field to the `ssh` profile schema. [#3044](https://github.com/zowe/zowe-cli/pull/3044)
