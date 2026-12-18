@@ -340,7 +340,10 @@ export class Upload {
 
         // Retrieve the information on the input data set name to determine if it is a
         // sequential data set or PDS.
-        const listResponse = await List.dataSet(session, dataSetName, { attributes: true, maxLength: 1, start: dataSetName, recall: "wait" });
+        const listResponse = await List.dataSet(session, dataSetName, {
+            attributes: true, maxLength: 1, start: dataSetName,
+            recall: "wait", volume: options.volume
+        });
         if (listResponse.apiResponse != null && listResponse.apiResponse.returnedRows != null && listResponse.apiResponse.items != null) {
             // Look for the index of the data set in the response from the List API
             const dsnameIndex = listResponse.apiResponse.returnedRows === 0 ? -1 :
@@ -1093,8 +1096,8 @@ export class Upload {
             default: {
                 const headers = ZosFilesUtils.generateHeadersBasedOnOptions(options);
                 const contentTypeHeaders = [...Object.keys(ZosmfHeaders.X_IBM_BINARY),
-                    ...Object.keys(ZosmfHeaders.X_IBM_RECORD),
-                    ...Object.keys(ZosmfHeaders.X_IBM_TEXT)];
+                ...Object.keys(ZosmfHeaders.X_IBM_RECORD),
+                ...Object.keys(ZosmfHeaders.X_IBM_TEXT)];
                 if (!headers.find((x) => contentTypeHeaders.includes(Object.keys(x)[0]))) {
                     reqHeaders.push(ZosmfHeaders.X_IBM_TEXT);
                 }
