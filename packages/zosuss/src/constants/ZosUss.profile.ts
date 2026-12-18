@@ -63,6 +63,10 @@ export const ZosUssProfile: ICommandProfileTypeConfiguration = {
             insecure: {
                 type: "boolean",
                 optionDefinition: SshSession.SSH_OPTION_INSECURE
+            },
+            autoUpdate: {
+                type: "boolean",
+                optionDefinition: SshSession.SSH_OPTION_AUTOUPDATE
             }
         },
         required: []

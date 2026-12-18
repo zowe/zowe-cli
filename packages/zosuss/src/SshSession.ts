@@ -148,6 +148,14 @@ export class SshSession {
         group: SshSession.SSH_CONNECTION_OPTION_GROUP
     };
 
+    public static SSH_OPTION_AUTOUPDATE: ICommandOptionDefinition = {
+        name: "autoUpdate",
+        description: "Used by Zowe Explorer. " +
+        "False prevents automatic deployment of the zo server binary for this profile when the remote version is outdated.",
+        type: "boolean",
+        group: SshSession.SSH_CONNECTION_OPTION_GROUP
+    };
+
     /**
      * Options related to connecting to z/OS SSH
      * These options can be filled in if the user creates a profile

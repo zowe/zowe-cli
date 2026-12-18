@@ -6,6 +6,10 @@ All notable changes to the Zowe CLI package will be documented in this file.
 
 - BugFix: Improved the plain-text display of spool content in `zowe zos-jobs` commands. The JSON response is unchanged. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
 
+## `8.45.0` 
+
+- Enhancement: Added the `autoUpdate` field to the `ssh` profile schema. [#3044](https://github.com/zowe/zowe-cli/pull/3044)
+
 ## `8.44.2`
 
 - BugFix: Updated the `tar` dependency for technical currency. [#3034](https://github.com/zowe/zowe-cli/pull/3034)
