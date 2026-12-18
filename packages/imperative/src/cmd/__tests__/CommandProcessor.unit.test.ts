@@ -22,14 +22,14 @@ import { CliUtils } from "../../utilities/src/CliUtils";
 import { WebHelpManager } from "../src/help/WebHelpManager";
 import { ImperativeConfig } from "../../utilities/src/ImperativeConfig";
 import { setupConfigToLoad } from "../../../__tests__/src/TestUtil";
-import { EnvFileUtils } from "../../utilities";
+import { EnvFileUtils, TextUtils } from "../../utilities";
 import { join } from "path";
 import { EventEmitter } from "events";
 import { Config } from "../../config";
 import { Censor } from "../../censor";
 import * as SessConstants from "../../rest/src/session/SessConstants";
 import { Logger } from "../../logger";
-import TestCmdHandler from "./__model__/TestCmdHandler";
+import TestCmdHandler, { ERROR_WITH_CONTROL_CHARS } from "./__model__/TestCmdHandler";
 
 jest.mock("../src/syntax/SyntaxValidator");
 jest.mock("../src/utils/SharedOptions");
@@ -1512,6 +1512,85 @@ describe("Command Processor", () => {
         expect(commandResponse.message).toEqual("Handler threw an imperative error!");
         expect(commandResponse.error?.msg).toEqual("Handler threw an imperative error!");
         expect(commandResponse.error?.additionalDetails).toEqual("More details!");
+    });
+
+    describe("handler error output as plain text", () => {
+        // eslint-disable-next-line no-control-regex
+        const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/;
+        let originalForceColor: string | undefined;
+        let originalChalkLevel: number;
+
+        beforeEach(() => {
+            originalForceColor = process.env.FORCE_COLOR;
+            originalChalkLevel = TextUtils.chalk.level;
+            process.env.FORCE_COLOR = "0";
+        });
+
+        afterEach(() => {
+            if (originalForceColor == null) {
+                delete process.env.FORCE_COLOR;
+            } else {
+                process.env.FORCE_COLOR = originalForceColor;
+            }
+            TextUtils.chalk.level = originalChalkLevel;
+        });
+
+        const invokeRealHandler = (handlerArgs: Record<string, boolean>): Promise<ICommandResponse> => {
+            const processor: CommandProcessor = new CommandProcessor({
+                envVariablePrefix: ENV_VAR_PREFIX,
+                fullDefinition: SAMPLE_COMPLEX_COMMAND,
+                definition: SAMPLE_COMMAND_REAL_HANDLER,
+                helpGenerator: FAKE_HELP_GENERATOR,
+                rootCommandName: SAMPLE_ROOT_COMMAND,
+                commandLine: "",
+                promptPhrase: "dummydummy"
+            });
+            return processor.invoke({
+                arguments: { _: ["check", "for", "banana"], $0: "", valid: true, ...handlerArgs },
+                responseFormat: "json",
+                silent: true
+            });
+        };
+
+        it("should print imperative error details as plain text", async () => {
+            const commandResponse = await invokeRealHandler({ throwImpWithControlChars: true });
+            const stderrText = (commandResponse.stderr as Buffer).toString();
+            expect(stderrText).not.toMatch(CONTROL_CHARACTERS);
+            expect(stderrText).not.toContain("[31m");
+            expect(stderrText).toContain("Handler threw an imperative error!");
+            expect(stderrText).toContain("Response From Service");
+            expect(stderrText).toContain("jsonCause: causeErrors are a JSON object");
+            expect(stderrText).toContain("Diagnostic Information");
+            expect(stderrText).toContain("More details!");
+        });
+
+        it("should keep the unmodified imperative error details in the JSON response", async () => {
+            const commandResponse = await invokeRealHandler({ throwImpWithControlChars: true });
+            expect(commandResponse.success).toBe(false);
+            expect(commandResponse.message).toEqual(ERROR_WITH_CONTROL_CHARS.msg);
+            expect(commandResponse.error?.msg).toEqual(ERROR_WITH_CONTROL_CHARS.msg);
+            expect(commandResponse.error?.causeErrors).toEqual(ERROR_WITH_CONTROL_CHARS.causeErrors);
+            expect(commandResponse.error?.additionalDetails).toEqual(ERROR_WITH_CONTROL_CHARS.additionalDetails);
+        });
+
+        it("should print a text response from the service as plain text with tabs and line breaks", async () => {
+            const commandResponse = await invokeRealHandler({ throwImpStringCauseWithControlChars: true });
+            const stderrText = (commandResponse.stderr as Buffer).toString();
+            expect(stderrText).not.toMatch(CONTROL_CHARACTERS);
+            expect(stderrText).toContain("Response From Service");
+            expect(stderrText).toContain("causeErrors are just contained\r\n in a\tstring");
+        });
+
+        it.each([
+            ["an error thrown by the handler", { throwErrorWithControlChars: true }, "Fail with Error"],
+            ["a rejection with a message", { rejectWithControlChars: true }, "Rejected with a message"]
+        ])("should print %s as plain text", async (_desc, handlerArgs, expectedText) => {
+            const commandResponse = await invokeRealHandler(handlerArgs);
+            const stderrText = (commandResponse.stderr as Buffer).toString();
+            expect(commandResponse.success).toBe(false);
+            expect(stderrText).not.toMatch(CONTROL_CHARACTERS);
+            expect(stderrText).toContain(expectedText);
+        });
     });
 
     it("should handle an error thrown from the handler", async () => {
