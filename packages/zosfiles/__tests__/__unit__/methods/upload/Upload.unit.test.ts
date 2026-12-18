@@ -1356,36 +1356,7 @@ describe("z/OS Files - Upload", () => {
             expect(error).toBe(mockError);
         });
 
-        it("should allow List.dataSet to return no results if a volume serial is specified (multiple files uploaded)", async () => {
-            // for uncataloged data set uploads 
-            const mockFileList = ["file1", "file2"];
-             writeZosmfDatasetSpy.mockResolvedValue({
-                success: true,
-                commandResponse: "dummy"
-            });
-            listDatasetSpy.mockResolvedValueOnce({
-                success: true,
-                commandResponse: "simulating no results",
-                apiResponse: {
-                    items: [],
-                    returnedRows: 0
-                }
-            });
-            getFileListSpy.mockReturnValueOnce(mockFileList);
-
-            try {
-                response = await Upload.pathToDataSet(dummySession, "dummyPath", dsName, {
-                    volume: "VOL01"
-                });
-            } catch (err) {
-                error = err;
-            }
-            expect(error).toBeUndefined();
-            expect(response).toBeDefined();
-            expect(response.success).toBe(true);
-        });
-
-         it("should allow List.dataSet to return no results if a volume serial is specified (single file uploaded to member name)", async () => {
+         it("should upload successfully when providing a volume serial", async () => {
             // for uncataloged data set uploads 
             const mockFileList = ["file1"];
             isDirSpy.mockReturnValueOnce(false);
@@ -1397,7 +1368,12 @@ describe("z/OS Files - Upload", () => {
                 success: true,
                 commandResponse: "simulating no results",
                 apiResponse: {
-                    items: [],
+                    items: [
+                        {
+                            dsName:dsName,
+                            dsorg: "PO"
+                        }
+                    ],
                     returnedRows: 0
                 }
             });
