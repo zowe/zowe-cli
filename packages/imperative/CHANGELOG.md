@@ -2,7 +2,7 @@
 
 All notable changes to the Imperative package will be documented in this file.
 
-## Recent Changes
+## `5.27.28`
 
 - BugFix: Updated the `EncodeUri.encUriPathForZos` and `EncodeUri.encUriPathForUss` functions to encode the `#` character for every session, not only when connecting through API ML. An unencoded `#` ends the path of a request URI. [#3054](https://github.com/zowe/zowe-cli/pull/3054)
 - BugFix: Improved handling of command argument values in log messages and diagnostic output. [#3020](https://github.com/zowe/zowe-cli/pull/3020)

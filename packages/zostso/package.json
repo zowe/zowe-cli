@@ -1,6 +1,6 @@
 {
   "name": "@zowe/zos-tso-for-zowe-sdk",
-  "version": "7.29.37",
+  "version": "7.29.38",
   "description": "Zowe SDK to interact with TSO on z/OS",
   "author": "Zowe",
   "license": "EPL-2.0",
@@ -44,12 +44,12 @@
     "typedocSpecifySrc": "typedoc --options ./typedoc.json"
   },
   "dependencies": {
-    "@zowe/zosmf-for-zowe-sdk": "7.29.37"
+    "@zowe/zosmf-for-zowe-sdk": "7.29.38"
   },
   "devDependencies": {
-    "@zowe/cli-test-utils": "7.29.37",
-    "@zowe/core-for-zowe-sdk": "7.29.37",
-    "@zowe/imperative": "5.27.27"
+    "@zowe/cli-test-utils": "7.29.38",
+    "@zowe/core-for-zowe-sdk": "7.29.38",
+    "@zowe/imperative": "5.27.28"
   },
   "peerDependencies": {
     "@zowe/core-for-zowe-sdk": "^7.0.0",

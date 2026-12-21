@@ -2,7 +2,7 @@
 
 All notable changes to the Zowe z/OS files SDK package will be documented in this file.
 
-## Recent Changes
+## `7.29.38`
 
 - BugFix: Fixed an issue where requests for data sets, members, and USS files with `#` in their name could fail on direct z/OSMF connections because the `#` was not encoded in the request URI. [#3054](https://github.com/zowe/zowe-cli/pull/3054)
 - BugFix: Fixed an issue where data set names with only one qualifier would be rejected by the `ZosFilesUtils.validateDSN` method. [#3014](https://github.com/zowe/zowe-cli/pull/3014)
