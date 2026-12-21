@@ -51,7 +51,13 @@ export class Shell {
             const conn = new Client();
             conn.on("ready", () => {
                 conn.shell((err: any, stream: ClientChannel) => {
-                    if (err) { throw err; }
+                    if (err) {
+                        conn.end();
+                        reject(new ImperativeError({
+                            msg: ZosUssMessages.unexpected.message + ":\n" + err.message
+                        }));
+                        return;
+                    }
                     let dataBuffer = "";
                     let dataToPrint = "";
                     let isUserCommand = false;
