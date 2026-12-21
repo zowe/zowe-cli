@@ -6,6 +6,10 @@ All notable changes to the Zowe z/OS files SDK package will be documented in thi
 
 - BugFix: Fixed an issue where the `pathToDataSet` method in the `Upload` class would fail to upload members to uncataloged partitioned data sets. [#3042](https://github.com/zowe/zowe-cli/pull/3042/changes)
 
+## `8.45.1`
+
+- BugFix: Fixed an issue where requests for data sets, members, and USS files with `#` in their name could fail on direct z/OSMF connections because the `#` was not encoded in the request URI. [#3053](https://github.com/zowe/zowe-cli/pull/3053)
+
 ## `8.44.0`
 
 - Enhancement: Added the `maxDecompressedResponseBytes` option to the `IDownloadSingleOptions` and `IDownloadOptions` interfaces to override the new 8 GiB limit on the decompressed size of a data set or USS file download. Exceeding the limit fails the download and leaves the output incomplete. [#3011](https://github.com/zowe/zowe-cli/pull/3011)
