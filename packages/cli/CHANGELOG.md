@@ -2,7 +2,7 @@
 
 All notable changes to the Zowe CLI package will be documented in this file.
 
-## Recent Changes 
+## `8.46.0` 
 
 - BugFix: Fixed an issue where `upload` commands would fail to upload members to uncataloged partitioned data sets. [#3042](https://github.com/zowe/zowe-cli/pull/3042/changes)
 - BugFix: Improved the plain-text display of spool content in `zowe zos-jobs` commands. The JSON response is unchanged. [#3046](https://github.com/zowe/zowe-cli/pull/3046)

@@ -2,7 +2,7 @@
 
 All notable changes to the Zowe z/OS files SDK package will be documented in this file.
 
-## Recent Changes 
+## `8.46.0` 
 
 - BugFix: Fixed an issue where the `pathToDataSet` method in the `Upload` class would fail to upload members to uncataloged partitioned data sets. [#3042](https://github.com/zowe/zowe-cli/pull/3042/changes)
 
