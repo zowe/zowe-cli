@@ -2,7 +2,7 @@
 
 All notable changes to the Zowe CLI package will be documented in this file.
 
-## Recent Changes
+## `8.45.1`
 
 - BugFix: Fixed an issue where `zos-files` and `zos-jobs` commands could fail on direct z/OSMF connections for data sets, members, USS files, and jobs with `#` in their name. [#3053](https://github.com/zowe/zowe-cli/pull/3053)
 

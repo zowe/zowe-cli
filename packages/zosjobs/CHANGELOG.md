@@ -2,7 +2,7 @@
 
 All notable changes to the Zowe z/OS jobs SDK package will be documented in this file.
 
-## Recent Changes
+## `8.45.1`
 
 - BugFix: Fixed an issue where requests for jobs with `#` in their name could fail on direct z/OSMF connections because the `#` was not encoded in the request URI. [#3053](https://github.com/zowe/zowe-cli/pull/3053)
 
