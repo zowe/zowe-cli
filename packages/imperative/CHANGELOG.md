@@ -4,7 +4,7 @@ All notable changes to the Imperative package will be documented in this file.
 
 ## Recent Changes
 
-- Enhancement: Added the `TextUtils.stripControlCharacters` method to remove ANSI escape sequences and control characters other than tabs and line breaks from text. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
+- Enhancement: Added the `TextUtils.stripControlCharacters` method to remove ANSI escape sequences and control characters other than tabs, line breaks, and page breaks from text. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
 - BugFix: Improved the plain-text display of error details when a command fails. The JSON response is unchanged. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
 
 ## `8.44.1`

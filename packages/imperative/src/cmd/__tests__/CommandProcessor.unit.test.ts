@@ -1516,7 +1516,7 @@ describe("Command Processor", () => {
 
     describe("handler error output as plain text", () => {
         // eslint-disable-next-line no-control-regex
-        const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/;
+        const CONTROL_CHARACTERS = /[\u0000-\u0008\u000E-\u001F\u007F-\u009F]/;
         let originalForceColor: string | undefined;
         let originalChalkLevel: number;
 
@@ -1573,12 +1573,12 @@ describe("Command Processor", () => {
             expect(commandResponse.error?.additionalDetails).toEqual(ERROR_WITH_CONTROL_CHARS.additionalDetails);
         });
 
-        it("should print a text response from the service as plain text with tabs and line breaks", async () => {
+        it("should print a text response from the service as plain text with tabs, line breaks, and page breaks", async () => {
             const commandResponse = await invokeRealHandler({ throwImpStringCauseWithControlChars: true });
             const stderrText = (commandResponse.stderr as Buffer).toString();
             expect(stderrText).not.toMatch(CONTROL_CHARACTERS);
             expect(stderrText).toContain("Response From Service");
-            expect(stderrText).toContain("causeErrors are just contained\r\n in a\tstring");
+            expect(stderrText).toContain("causeErrors are just\f contained\r\n in a\tstring");
         });
 
         it.each([

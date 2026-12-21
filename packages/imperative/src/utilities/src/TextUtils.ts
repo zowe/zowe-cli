@@ -30,10 +30,10 @@ export class TextUtils {
     public static readonly AVAILABLE_CHALK_COLORS = ["red", "magenta", "blue", "green", "grey", "yellow", "cyan"];
 
     /**
-     * Control characters other than tab, line feed, and carriage return
+     * Control characters other than tab, line feed, vertical tab, form feed, and carriage return
      */
     // eslint-disable-next-line no-control-regex
-    private static readonly CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;
+    private static readonly CONTROL_CHARACTERS = /[\u0000-\u0008\u000E-\u001F\u007F-\u009F]/g;
 
     /**
      * Get the recommended width to wrap text. You can specify a preferred width,
@@ -408,7 +408,7 @@ export class TextUtils {
 
     /**
      * Remove ANSI escape sequences and control characters from text.
-     * Tab, line feed, and carriage return characters are kept.
+     * Tab, line feed, vertical tab, form feed, and carriage return characters are kept.
      * @param {string} text - the text to clean
      * @returns {string} - the text without escape sequences or control characters.
      *                     Null or undefined input is returned unchanged.
