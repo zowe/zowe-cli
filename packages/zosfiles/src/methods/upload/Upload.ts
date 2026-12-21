@@ -15,6 +15,7 @@ import {
 } from "@zowe/imperative";
 import * as fs from "fs";
 import * as path from "path";
+import * as util from "util";
 
 import { ZosmfHeaders, ZosmfRestClient, asyncPool } from "@zowe/core-for-zowe-sdk";
 import { ZosFilesConstants } from "../../constants/ZosFiles.constants";
@@ -348,7 +349,11 @@ export class Upload {
             // Look for the index of the data set in the response from the List API
             const dsnameIndex = listResponse.apiResponse.returnedRows === 0 ? -1 :
                 listResponse.apiResponse.items.findIndex((ds: any) => ds.dsname.toUpperCase() === dataSetName.toUpperCase());
-            if (dsnameIndex !== -1) {
+            if (dsnameIndex === -1) {
+                throw new ImperativeError({
+                    msg: util.format(ZosFilesMessages.destinationDataSetNotFound.message, dataSetName),
+                });
+            } else {
                 // If dsnameIndex === -1, it means we could not find the given data set.
                 // We will attempt the upload anyways so that we can forward/throw the proper error from z/OS MF
                 const dsInfo = listResponse.apiResponse.items[dsnameIndex];
@@ -1096,8 +1101,8 @@ export class Upload {
             default: {
                 const headers = ZosFilesUtils.generateHeadersBasedOnOptions(options);
                 const contentTypeHeaders = [...Object.keys(ZosmfHeaders.X_IBM_BINARY),
-                ...Object.keys(ZosmfHeaders.X_IBM_RECORD),
-                ...Object.keys(ZosmfHeaders.X_IBM_TEXT)];
+                    ...Object.keys(ZosmfHeaders.X_IBM_RECORD),
+                    ...Object.keys(ZosmfHeaders.X_IBM_TEXT)];
                 if (!headers.find((x) => contentTypeHeaders.includes(Object.keys(x)[0]))) {
                     reqHeaders.push(ZosmfHeaders.X_IBM_TEXT);
                 }

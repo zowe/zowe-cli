@@ -137,6 +137,9 @@ Destination: %s",
   "datasetRecalledSuccessfully": Object {
     "message": "Data set recall requested.",
   },
+  "destinationDataSetNotFound": Object {
+    "message": "Unable to locate the destination data set '%s'.",
+  },
   "errorParsingAttributesFile": Object {
     "message": "Error parsing attributes file {{file}}: {{message}}",
   },

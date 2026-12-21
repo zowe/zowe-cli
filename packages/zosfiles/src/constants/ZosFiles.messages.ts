@@ -861,5 +861,12 @@ export const ZosFilesMessages: { [key: string]: IMessageDefinition } = {
     aliasTargetNotFound: {
         message: "Could not determine the target data set for the specified alias. " +
             "Ensure the alias exists and is cataloged."
+    },
+
+    /**
+     * Message indicating that we were not able to list the destination data set for an upload.
+     */
+    destinationDataSetNotFound: {
+        message: "Unable to locate the destination data set '%s'."
     }
 };

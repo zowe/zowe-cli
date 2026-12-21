@@ -28,6 +28,7 @@ import { Create } from "../../../../src/methods/create";
 import { Tag, TransferMode, ZosFilesMessages } from "../../../../src";
 import { CLIENT_PROPERTY } from "../../../../src/doc/types/ZosmfRestClientProperties";
 import { Readable } from "stream";
+import * as util from "util";
 
 describe("z/OS Files - Upload", () => {
 
@@ -982,8 +983,8 @@ describe("z/OS Files - Upload", () => {
 
             // Unit test for return etag option
             reqHeaders = [ZosmfHeaders.X_IBM_BINARY,
-                // TODO:gzip
-                // ZosmfHeaders.ACCEPT_ENCODING,
+            // TODO:gzip
+            // ZosmfHeaders.ACCEPT_ENCODING,
                 ZosmfHeaders.X_IBM_MIGRATED_RECALL_NO_WAIT,
                 { "If-Match": uploadOptions.etag },
                 ZosmfHeaders.X_IBM_RETURN_ETAG];
@@ -1011,8 +1012,8 @@ describe("z/OS Files - Upload", () => {
             // Unit test for responseTimeout
             uploadOptions.responseTimeout = 5;
             reqHeaders = [ZosmfHeaders.X_IBM_BINARY,
-                // TODO:gzip
-                // ZosmfHeaders.ACCEPT_ENCODING,
+            // TODO:gzip
+            // ZosmfHeaders.ACCEPT_ENCODING,
                 { [ZosmfHeaders.X_IBM_RESPONSE_TIMEOUT]: "5" },
                 ZosmfHeaders.X_IBM_MIGRATED_RECALL_NO_WAIT,
                 { "If-Match": uploadOptions.etag },
@@ -1356,8 +1357,8 @@ describe("z/OS Files - Upload", () => {
             expect(error).toBe(mockError);
         });
 
-         it("should upload successfully when providing a volume serial", async () => {
-            // for uncataloged data set uploads 
+        it("should upload successfully when providing a volume serial", async () => {
+            // for uncataloged data set uploads
             const mockFileList = ["file1"];
             isDirSpy.mockReturnValueOnce(false);
             writeZosmfDatasetSpy.mockResolvedValueOnce({
@@ -1366,15 +1367,15 @@ describe("z/OS Files - Upload", () => {
             });
             listDatasetSpy.mockResolvedValueOnce({
                 success: true,
-                commandResponse: "simulating no results",
+                commandResponse: "Found your PDS",
                 apiResponse: {
                     items: [
                         {
-                            dsName:dsName,
+                            dsname: dsName,
                             dsorg: "PO"
                         }
                     ],
-                    returnedRows: 0
+                    returnedRows: 1
                 }
             });
             getFileListSpy.mockReturnValueOnce(mockFileList);
@@ -1390,6 +1391,37 @@ describe("z/OS Files - Upload", () => {
             expect(response).toBeDefined();
             expect(response.success).toBe(true);
         });
+
+        it("should throw an error when no results are returned from List.dataSet", async () => {
+            // for uncataloged data set uploads
+            const mockFileList = ["file1"];
+            isDirSpy.mockReturnValueOnce(false);
+            writeZosmfDatasetSpy.mockResolvedValueOnce({
+                success: true,
+                commandResponse: "dummy"
+            });
+            listDatasetSpy.mockResolvedValueOnce({
+                success: true,
+                commandResponse: "nothin'",
+                apiResponse: {
+                    items: [],
+                    returnedRows: 0
+                }
+            });
+            getFileListSpy.mockReturnValueOnce(mockFileList);
+
+            try {
+                response = await Upload.pathToDataSet(dummySession, "dummyPath", dsName + "(FILE1)", {
+                    volume: "VOL01"
+                });
+            } catch (err) {
+                error = err;
+            }
+            expect(error).toBeDefined();
+            expect(error.message).toBe(util.format(ZosFilesMessages.destinationDataSetNotFound.message, dsName));
+            expect(response).toBeUndefined();
+        });
+
         it("should throw error when trying to upload a directory to a data set member", async () => {
             const mockFileList = ["file1"];
             const pdsMem = `${dsName}(MEMBER)`;
