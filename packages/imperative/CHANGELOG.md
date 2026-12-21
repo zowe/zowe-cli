@@ -5,6 +5,12 @@ All notable changes to the Imperative package will be documented in this file.
 ## Recent Changes
 
 - BugFix: Improved handling of special characters in command output written to a terminal. [#3047](https://github.com/zowe/zowe-cli/pull/3047)
+- Enhancement: Added the `TextUtils.stripControlCharacters` method to remove ANSI escape sequences and control characters other than tabs, line breaks, and page breaks from text. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
+- BugFix: Improved the plain-text display of error details when a command fails. The JSON response is unchanged. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
+
+## `8.45.1`
+
+- BugFix: Updated the `EncodeUri.encUriPathForZos` and `EncodeUri.encUriPathForUss` functions to encode the `#` character for every session, not only when connecting through API ML. An unencoded `#` ends the path of a request URI. [#3053](https://github.com/zowe/zowe-cli/pull/3053)
 
 ## `8.44.1`
 
