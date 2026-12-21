@@ -140,27 +140,55 @@ describe("Command Response", () => {
             setTty(process.stderr, undefined);
         });
 
-        it("should strip control characters from console.log and console.error when output is a TTY", () => {
+        it("should strip control characters from stdout and stderr writes when they are TTYs", () => {
+            setTty(process.stdout, true);
+            setTty(process.stderr, true);
+            const outSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            const errSpy = jest.spyOn(process.stderr, "write").mockImplementation(() => true);
+            const response = new CommandResponse({ responseFormat: "default" });
+            response.console.log(malicious);
+            response.console.error(malicious);
+            expect(outSpy).toHaveBeenCalledWith(sanitized + "\n");
+            expect(errSpy).toHaveBeenCalledWith(sanitized + "\n");
+        });
+
+        it("should sanitize only the stream that is a TTY", () => {
+            setTty(process.stdout, true);
+            setTty(process.stderr, false);
+            const outSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            const errSpy = jest.spyOn(process.stderr, "write").mockImplementation(() => true);
+            const response = new CommandResponse({ responseFormat: "default" });
+            response.console.log(malicious);
+            response.console.error(malicious);
+            expect(outSpy).toHaveBeenCalledWith(sanitized + "\n");
+            expect(errSpy).toHaveBeenCalledWith(malicious + "\n");
+        });
+
+        it("should keep buffered output unchanged for the JSON response", () => {
             setTty(process.stdout, true);
             setTty(process.stderr, true);
             const response = new CommandResponse({ silent: true, responseFormat: "default" });
-            expect(response.console.log(malicious)).toBe(sanitized + "\n");
-            expect(response.console.error(malicious)).toBe(sanitized + "\n");
-            expect(response.buildJsonResponse().stdout.toString()).toBe(sanitized + "\n");
+            response.console.log(malicious);
+            response.console.error(malicious);
+            const json = response.buildJsonResponse();
+            expect(json.stdout.toString()).toBe(malicious + "\n");
+            expect(json.stderr.toString()).toBe(malicious + "\n");
         });
 
         it("should preserve SGR color sequences on a TTY", () => {
             setTty(process.stdout, true);
-            const response = new CommandResponse({ silent: true, responseFormat: "default" });
-            expect(response.console.log("\u001b[31mred\u001b[39m")).toBe("\u001b[31mred\u001b[39m\n");
+            const outSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            const response = new CommandResponse({ responseFormat: "default" });
+            response.console.log("\u001b[31mred\u001b[39m");
+            expect(outSpy).toHaveBeenCalledWith("\u001b[31mred\u001b[39m\n");
         });
 
         it("should not modify output when it is not a TTY", () => {
             setTty(process.stdout, false);
-            setTty(process.stderr, false);
-            const response = new CommandResponse({ silent: true, responseFormat: "default" });
-            expect(response.console.log(malicious)).toBe(malicious + "\n");
-            expect(response.console.error(malicious)).toBe(malicious + "\n");
+            const outSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            const response = new CommandResponse({ responseFormat: "default" });
+            response.console.log(malicious);
+            expect(outSpy).toHaveBeenCalledWith(malicious + "\n");
         });
     });
 
