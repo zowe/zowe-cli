@@ -1,6 +1,6 @@
 {
   "name": "@zowe/zos-console-for-zowe-sdk",
-  "version": "8.44.5",
+  "version": "8.45.1",
   "description": "Zowe SDK to interact with the z/OS console",
   "author": "Zowe",
   "license": "EPL-2.0",
@@ -41,9 +41,9 @@
     "typedocSpecifySrc": "typedoc --options ./typedoc.json"
   },
   "devDependencies": {
-    "@zowe/cli-test-utils": "8.44.5",
-    "@zowe/core-for-zowe-sdk": "8.44.5",
-    "@zowe/imperative": "8.44.5"
+    "@zowe/cli-test-utils": "8.45.1",
+    "@zowe/core-for-zowe-sdk": "8.45.1",
+    "@zowe/imperative": "8.45.1"
   },
   "peerDependencies": {
     "@zowe/core-for-zowe-sdk": "^8.0.0",
