@@ -1442,6 +1442,40 @@ describe("z/OS Files - Upload", () => {
             expect(error).toBeDefined();
             expect(error.message).toContain(ZosFilesMessages.uploadDirectoryToDatasetMember.message);
         });
+
+         it("should throw error when trying to upload a member to a physical sequential data set", async () => {
+            const mockFileList = ["file1"];
+            const pdsMem = `${dsName}(MEMBER)`;
+                        isDirSpy.mockReturnValueOnce(false);
+
+            getFileListSpy.mockReturnValueOnce(mockFileList);
+            writeZosmfDatasetSpy.mockResolvedValueOnce({
+                success: true,
+                commandResponse: "dummy"
+            });
+            listDatasetSpy.mockResolvedValueOnce({
+                success: true,
+                commandResponse: "uh oh it's a PS",
+                apiResponse: {
+                    items: [{
+                        dsname: dsName,
+                        dsorg: "PS"
+                    }],
+                    returnedRows: 1
+                }
+            });
+
+            try {
+                response = await Upload.pathToDataSet(dummySession, "dummyPath", pdsMem);
+            } catch (err) {
+                error = err;
+            }
+
+            expect(response).toBeUndefined();
+            expect(error).toBeDefined();
+            expect(error.message).toContain(ZosFilesMessages.uploadMemberToPhysicalSequentialDataSet.message);
+        });
+
         it("should throw error when trying to upload multiple files to a PS data set", async () => {
             const mockFileList = ["file1", "file2"];
             const mockListResponse: IZosFilesResponse = {

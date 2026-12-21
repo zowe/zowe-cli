@@ -361,10 +361,14 @@ export class Upload {
                     isUploadToPds = true;
                 }
                 else {
-                    // if loading to a physical sequential data set and multiple files found then error
-                    if (uploadFileList.length > 1) {
+                    // if loading to a physical sequential data set we are trying to upload a member or members
+                    if (uploadFileList.length > 1 ) {
                         throw new ImperativeError({
                             msg: ZosFilesMessages.uploadDirectoryToPhysicalSequentialDataSet.message
+                        });
+                    } else if (memberName.length > 0){
+                        throw new ImperativeError({
+                            msg: ZosFilesMessages.uploadMemberToPhysicalSequentialDataSet.message
                         });
                     }
                 }

@@ -500,6 +500,14 @@ export const ZosFilesMessages: { [key: string]: IMessageDefinition } = {
     },
 
     /**
+     * Message indicating that attempt to upload a directory with multiple files to a physical sequential data set
+     * @type {IMessageDefinition}
+     */
+    uploadMemberToPhysicalSequentialDataSet: {
+        message: "A member name was specified, but the destination data set is a physical sequential data set, which does not support members."
+    },
+
+    /**
      * Message indicating that patterns were not passed.
      * @type {IMessageDefinition}
      */

@@ -345,6 +345,9 @@ Destination: %s",
   "uploadDirectoryToPhysicalSequentialDataSet": Object {
     "message": "Upload a directory with multiple files to a physical sequential data set is not permitted",
   },
+  "uploadMemberToPhysicalSequentialDataSet": Object {
+    "message": "A member name was specified, but the destination data set is a physical sequential data set, which does not support members.",
+  },
   "ussCreatedSuccessfully": Object {
     "message": "USS file or directory created successfully.",
   },
