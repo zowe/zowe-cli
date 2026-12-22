@@ -2,7 +2,11 @@
 
 All notable changes to the Zowe CLI package will be documented in this file.
 
-## Recent Changes 
+## Recent Changes
+
+- BugFix: Improved handling of special characters in `zowe zos-console` command output. [#3047](https://github.com/zowe/zowe-cli/pull/3047)
+
+## `8.46.0` 
 
 - BugFix: Improved handling of special characters in `zowe zos-console` command output. [#3047](https://github.com/zowe/zowe-cli/pull/3047)
 - BugFix: Fixed an issue where `upload` commands would fail to upload members to uncataloged partitioned data sets. [#3042](https://github.com/zowe/zowe-cli/pull/3042/changes)
