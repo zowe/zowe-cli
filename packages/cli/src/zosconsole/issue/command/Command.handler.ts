@@ -51,7 +51,7 @@ export default class Handler extends ZosmfBaseHandler {
                 commandParameters.response.console.log(response.lastResponseKey);
             }
         } else {
-            commandParameters.response.console.log(response.commandResponse);
+            commandParameters.response.console.log(response.commandResponse, true);
             if (commandParameters.arguments["include-details"]) {
                 const details = {
                     responseKey: response.lastResponseKey,

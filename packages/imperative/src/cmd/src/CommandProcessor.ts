@@ -1139,14 +1139,14 @@ export class CommandProcessor {
                 try {
                     const causeErrorsJson = JSON.parse(handlerErr.causeErrors);
                     response.console.error("\n" + TextUtils.chalk.bold.yellow(responseTitle));
-                    response.console.error(TextUtils.stripControlCharacters(TextUtils.prettyJson(causeErrorsJson, undefined, false, "")));
+                    response.console.error(TextUtils.prettyJson(causeErrorsJson, undefined, false, ""), true);
                 } catch (parseErr) {
                     // causeErrors was not JSON.
-                    const causeErrString: string = TextUtils.stripControlCharacters(handlerErr.causeErrors.toString());
+                    const causeErrString: string = handlerErr.causeErrors.toString();
                     if (causeErrString.length > 0) {
                         // output the text value of causeErrors
                         response.console.error("\n" + TextUtils.chalk.bold.yellow(responseTitle));
-                        response.console.error(causeErrString);
+                        response.console.error(causeErrString, true);
                     }
                 }
             }
@@ -1155,7 +1155,7 @@ export class CommandProcessor {
             const diagInfo: string = (handlerErr as ImperativeError).details.additionalDetails;
             if (diagInfo?.length > 0) {
                 response.console.error(TextUtils.chalk.bold.yellow("\nDiagnostic Information"));
-                response.console.error(TextUtils.stripControlCharacters(diagInfo));
+                response.console.error(diagInfo, true);
             }
 
             response.data.setMessage(handlerErr.message);
@@ -1173,7 +1173,7 @@ export class CommandProcessor {
             // Print the message if present
             response.console.errorHeader("Message");
             if (handlerErr.message) {
-                response.console.error(TextUtils.stripControlCharacters(handlerErr.message));
+                response.console.error(handlerErr.message, true);
             } else {
                 response.console.error("No message present in the error.");
             }
@@ -1181,7 +1181,7 @@ export class CommandProcessor {
             // Print the stack if present
             response.console.errorHeader("Stack");
             if (handlerErr.stack) {
-                response.console.error(TextUtils.stripControlCharacters(handlerErr.stack));
+                response.console.error(handlerErr.stack, true);
                 this.log.error("Error stack: " + handlerErr.stack);
             } else {
                 response.console.error("No error stack present in the error.");
@@ -1189,7 +1189,7 @@ export class CommandProcessor {
         } else if (typeof handlerErr === "string") {
             this.log.error(`The handler rejected (or threw an error) and the response was of type string: ${handlerErr}`);
             response.console.errorHeader("Command Error");
-            response.console.error(TextUtils.stripControlCharacters(handlerErr));
+            response.console.error(handlerErr, true);
             response.data.setMessage(handlerErr);
             response.setError({ msg: handlerErr });
         } else if (handlerErr == null) {

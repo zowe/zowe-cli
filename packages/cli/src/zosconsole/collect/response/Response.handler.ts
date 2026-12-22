@@ -31,7 +31,7 @@ export default class Handler extends ZosmfBaseHandler {
         const response: IConsoleResponse = await CollectCommand.collect(this.mSession, collectParms);
 
         // Print out the response
-        commandParameters.response.console.log(response.commandResponse);
+        commandParameters.response.console.log(response.commandResponse, true);
 
         // Return as an object when using --response-format-json
         commandParameters.response.data.setObj(response);
