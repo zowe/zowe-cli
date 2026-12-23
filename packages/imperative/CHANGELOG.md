@@ -5,6 +5,7 @@ All notable changes to the Imperative package will be documented in this file.
 ## Recent Changes
 
 - BugFix: Updated the `sanitize-html` dependency for technical currency. [#3056](https://github.com/zowe/zowe-cli/pull/3056)
+- BugFix: Updated `zowe config set` to refuse to store a sensitive property (such as `password` or `tokenValue`) in plain text unless `--no-secure` is specified, or unless no credential manager is enabled. Use `--secure` to store the value securely. [#3055](https://github.com/zowe/zowe-cli/pull/3055)
 
 ## `8.46.0`
 
