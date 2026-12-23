@@ -41,6 +41,7 @@ export default class InitHandler implements ICommandHandler {
      * @throws {ImperativeError}
      */
     public async process(params: IHandlerParameters): Promise<void> {
+        ConfigUtils.assertConfigEditAllowed("init");
         this.params = params;
         this.promptProps = [];
 
@@ -119,7 +120,7 @@ export default class InitHandler implements ICommandHandler {
             params.response.console.log(`Saved config template to ${layer.path}`);
 
             if (params.arguments.edit && params.arguments.edit === true) {
-                await ProcessUtils.openInEditor(ImperativeConfig.instance.config.api.layers.get().path, params.arguments.editor);
+                ProcessUtils.openInEditor(layer.path, params.arguments.editor);
             }
         }
     }

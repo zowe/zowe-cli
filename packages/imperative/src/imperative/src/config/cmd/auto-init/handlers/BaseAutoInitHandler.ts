@@ -17,6 +17,7 @@ import * as JSONC from "comment-json";
 import * as lodash from "lodash";
 import { ImperativeConfig, ProcessUtils, TextUtils } from "../../../../../../utilities";
 import { OverridesLoader } from "../../../../OverridesLoader";
+import { ConfigUtils } from "../../../../../../config/src/ConfigUtils";
 
 import stripAnsi = require("strip-ansi");
 
@@ -58,6 +59,7 @@ export abstract class BaseAutoInitHandler implements ICommandHandler {
      * @returns {Promise<void>}
      */
     public async process(commandParameters: IHandlerParameters) {
+        ConfigUtils.assertConfigEditAllowed("auto-init");
         await this.processAutoInit(commandParameters);
     }
 
@@ -177,7 +179,7 @@ export abstract class BaseAutoInitHandler implements ICommandHandler {
             this.displayAutoInitChanges(params.response);
 
             if (params.arguments.edit && params.arguments.edit === true) {
-                await ProcessUtils.openInEditor(ImperativeConfig.instance.config.api.layers.get().path, params.arguments.editor);
+                ProcessUtils.openInEditor(ImperativeConfig.instance.config.api.layers.get().path, params.arguments.editor);
             }
         }
     }

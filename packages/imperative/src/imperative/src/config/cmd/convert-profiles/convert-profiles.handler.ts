@@ -13,8 +13,9 @@ import { ICommandHandler, IHandlerParameters, IHandlerResponseConsoleApi } from 
 import {
     ConvertMsg, ConvertMsgFmt, ConvertV1Profiles, IConvertV1ProfOpts, IConvertV1ProfResult
 } from "../../../../../config";
+import { ConfigUtils } from "../../../../../config/src/ConfigUtils";
 import { uninstall as uninstallPlugin } from "../../../plugins/utilities/npm-interface";
-import { TextUtils } from "../../../../../utilities";
+import { ImperativeConfig, TextUtils } from "../../../../../utilities";
 /**
  * Handler for the convert profiles command.
  */
@@ -27,6 +28,11 @@ export default class ConvertProfilesHandler implements ICommandHandler {
      * @throws {ImperativeError}
      */
     public async process(params: IHandlerParameters): Promise<void> {
+        // With an existing config, conversion is skipped but V1 cleanup can still run.
+        if (!ImperativeConfig.instance.config.exists) {
+            ConfigUtils.assertConfigEditAllowed("convert-profiles");
+        }
+
         const convertOpts: IConvertV1ProfOpts = {
             deleteV1Profs: false
         };

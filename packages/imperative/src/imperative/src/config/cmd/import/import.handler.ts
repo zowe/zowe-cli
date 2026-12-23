@@ -17,6 +17,7 @@ import { ICommandHandler, IHandlerParameters } from "../../../../../cmd";
 import { ImperativeError } from "../../../../../error";
 import { ImperativeConfig, TextUtils } from "../../../../../utilities";
 import { IConfig } from "../../../../../config";
+import { ConfigUtils } from "../../../../../config/src/ConfigUtils";
 import { AuthOrder, RestClient, Session, SessConstants } from "../../../../../rest";
 import { IO } from "../../../../../io";
 
@@ -34,6 +35,7 @@ export default class ImportHandler implements ICommandHandler {
      * @throws {ImperativeError}
      */
     public async process(params: IHandlerParameters): Promise<void> {
+        ConfigUtils.assertConfigEditAllowed("import");
         this.params = params;
 
         // Load the config and set the active layer according to user options

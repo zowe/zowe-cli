@@ -86,11 +86,25 @@ describe("Configuration Import command handler", () => {
         });
 
         afterEach(() => {
+            // Locked imports return before consuming the one-time cwd mock.
+            jest.mocked(process.cwd).mockRestore();
             jest.clearAllMocks();
         });
 
         afterAll(() => {
             jest.restoreAllMocks();
+        });
+
+        it("should reject a locked import before fetching the config or schema", async () => {
+            jest.spyOn(teamConfig, "isLocked").mockReturnValue(true);
+            const params = getIHandlerParametersObject();
+            params.arguments.location = "https://example.com/fakeapp.config.json";
+            params.arguments.overwrite = true;
+
+            await expect(new ImportHandler().process(params)).rejects.toThrow("Cannot run 'config import' because 'lockConfig' is enabled.");
+            expect(fetchConfigSpy).not.toHaveBeenCalled();
+            expect(downloadSchemaSpy).not.toHaveBeenCalled();
+            expect(writeFileSyncSpy).not.toHaveBeenCalled();
         });
 
         it("should import config from local file", async () => {

@@ -31,10 +31,11 @@ export default class SetHandler implements ICommandHandler {
         const config = ImperativeConfig.instance.config;
         config.api.layers.activate(params.arguments.userConfig, params.arguments.globalConfig);
 
-        // Store the value securely if --secure was passed or the property name is in secure array
-        let secure = params.arguments.secure;
-        if (secure == null) {
-            secure = config.api.secure.secureFields().includes(params.arguments.property);
+        // Only an update to an existing secure field can go directly to the vault.
+        const alreadySecure = config.api.secure.secureFields().includes(params.arguments.property);
+        const secure = params.arguments.secure ?? alreadySecure;
+        if (!secure || !alreadySecure) {
+            ConfigUtils.assertConfigEditAllowed("set", "Only properties already listed as secure can be updated in the vault.");
         }
 
         // Setup the credential vault API for the config

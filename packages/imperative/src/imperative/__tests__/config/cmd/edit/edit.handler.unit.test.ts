@@ -49,6 +49,7 @@ describe("Configuration Edit command handler", () => {
         jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
             commandLine: "config edit",
             config: {
+                isLocked: jest.fn().mockReturnValue(false),
                 api: {
                     layers: {
                         activate: jest.fn(),
@@ -76,12 +77,36 @@ describe("Configuration Edit command handler", () => {
         expect(consoleLogSpy.mock.calls[0][0]).toContain("File does not exist");
     });
 
+    it("should not suggest init when a locked config file is missing", async () => {
+        const params = getIHandlerParametersObject();
+        mockConfigGetLayer.mockReturnValueOnce({ exists: false, path: "fake" });
+        jest.spyOn(ImperativeConfig.instance.config, "isLocked").mockReturnValueOnce(true);
+
+        await new EditHandler().process(params);
+
+        expect(params.response.console.log).toHaveBeenCalledWith(expect.stringContaining("lockConfig"));
+        expect(params.response.console.log).not.toHaveBeenCalledWith(expect.stringContaining("config init"));
+    });
+
     it("should open config file that exists in editor", async () => {
         const handler = new EditHandler();
         const editFileSpy = jest.spyOn(ProcessUtils, "openInEditor").mockImplementation(jest.fn());
         const params = getIHandlerParametersObject();
 
         await handler.process(params);
+        expect(editFileSpy).toHaveBeenCalledWith("fake", undefined);
+        expect(params.response.console.error).not.toHaveBeenCalled();
+    });
+
+    it("should warn before opening a locked config in the editor", async () => {
+        const params = getIHandlerParametersObject();
+        jest.spyOn(ImperativeConfig.instance.config, "isLocked").mockReturnValueOnce(true);
+        const warning = jest.spyOn(params.response.console, "error");
+        const editFileSpy = jest.spyOn(ProcessUtils, "openInEditor").mockImplementation(() => {
+            expect(warning).toHaveBeenCalledWith(expect.stringContaining("lockConfig"));
+        });
+
+        await new EditHandler().process(params);
         expect(editFileSpy).toHaveBeenCalledWith("fake", undefined);
     });
 

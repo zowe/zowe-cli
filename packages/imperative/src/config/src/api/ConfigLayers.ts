@@ -132,8 +132,7 @@ export class ConfigLayers extends ConfigApi {
 
     /**
      * Clone a layer and convert it to the form that is written to disk.
-     * Secure values are moved to the secure cache, and resolved environment
-     * variables are replaced with their references.
+     * Remove secure values and replace resolved environment variables with their references.
      */
     private prepareForWrite(layer: IConfigLayer): IConfigLayer {
         // Typecasting because of this issue: https://github.com/kaelzhang/node-comment-json/issues/42
@@ -144,7 +143,8 @@ export class ConfigLayers extends ConfigApi {
                 layerCloned.properties.profiles, this.mConfig, layer, "profiles"
             );
         }
-        this.mConfig.api.secure.cacheAndPrune(layerCloned);
+        // Locked layers are only compared with disk. ConfigSecure.save updates the cache after all checks pass.
+        this.mConfig.api.secure.cacheAndPrune(layerCloned, !this.mConfig.isLocked());
         return layerCloned;
     }
 

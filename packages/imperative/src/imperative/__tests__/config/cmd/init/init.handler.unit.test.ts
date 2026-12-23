@@ -451,6 +451,19 @@ describe("Configuration Initialization command handler", () => {
         });
     }));
 
+    it.each([{}, { edit: true }, { dryRun: true }])("should reject locked config init before initialization with %j", async (options) => {
+        const params = getIHandlerParametersObject();
+        Object.assign(params.arguments, options);
+        await setupConfigToLoad({ profiles: {}, defaults: {} }, { lockConfig: true });
+        const ensureCredMgrSpy = jest.spyOn(OverridesLoader, "ensureCredentialManagerLoaded");
+
+        await expect(new InitHandler().process(params)).rejects.toThrow("Cannot run 'config init' because 'lockConfig' is enabled.");
+
+        expect(ensureCredMgrSpy).not.toHaveBeenCalled();
+        expect(writeFileSyncSpy).not.toHaveBeenCalled();
+        expect(editFileSpy).not.toHaveBeenCalled();
+    });
+
     it("should attempt to initialize the project configuration and use boolean true for the prompt", async () => {
         const handler = new InitHandler();
         const params = getIHandlerParametersObject();

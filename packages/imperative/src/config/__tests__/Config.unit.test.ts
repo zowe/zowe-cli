@@ -300,6 +300,30 @@ describe("Config tests", () => {
             expect(store.size).toBe(0);
         });
 
+        it.each(["save", "write"])("should keep the original password when saving another layer after a rejected %s", async (operation) => {
+            const password = "profiles.test.properties.password";
+            const globalPath = path.join(homeDir, `${MY_APP}.config.json`);
+            fs.writeFileSync(globalPath, initialConfig);
+            store.set(ConfigConstants.SECURE_ACCT, JSON.stringify({ [configPath]: { [password]: "original" } }));
+            const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, vault, lockConfig: true });
+            config.set(password, "rejected", { secure: true });
+            config.set("profiles.test.properties.host", "changed.test");
+
+            if (operation === "save") {
+                await expect(config.save()).rejects.toThrow(lockError);
+            } else {
+                expect(() => config.api.layers.write()).toThrow(lockError);
+            }
+
+            config.api.layers.activate(false, true);
+            config.set(password, "global", { secure: true });
+            await config.save();
+            expect(JSON.parse(store.get(ConfigConstants.SECURE_ACCT))).toEqual({
+                [configPath]: { [password]: "original" },
+                [globalPath]: { [password]: "global" }
+            });
+        });
+
         it("should throw without creating a file when initializing a new config", async () => {
             const config = await Config.load(MY_APP, { projectDir: tempDir, homeDir, vault, lockConfig: true });
             config.api.layers.activate(false, true);

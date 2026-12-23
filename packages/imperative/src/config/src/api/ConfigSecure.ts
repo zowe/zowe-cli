@@ -151,8 +151,9 @@ export class ConfigSecure extends ConfigApi {
      *             config files (aka layers).
      * @param opts.properties `IConfig` object cloned from the specified layer.
      *                        If specified, secure properties will be removed.
+     * @param updateCache Set to false to prune the copy without changing cached credentials.
      */
-    public cacheAndPrune(opts?: { user: boolean; global: boolean; properties?: IConfig }) {
+    public cacheAndPrune(opts?: { user: boolean; global: boolean; properties?: IConfig }, updateCache = true) {
         const layer = opts ? this.mConfig.findLayer(opts.user, opts.global) : this.mConfig.layerActive();
 
         // Create all the secure property entries
@@ -181,7 +182,7 @@ export class ConfigSecure extends ConfigApi {
             }
         }
 
-        if (this.mConfig.mVault != null) {
+        if (updateCache && this.mConfig.mVault != null) {
             // Clear the entry and rebuild it
             delete this.mConfig.mSecure[layer.path];
 

@@ -31,6 +31,10 @@ export default class EditHandler implements ICommandHandler {
         const configLayer = config.api.layers.get();
 
         if (!configLayer.exists) {
+            if (config.isLocked()) {
+                params.response.console.log(`File does not exist: ${configLayer.path}\nCannot create it because 'lockConfig' is enabled.`);
+                return;
+            }
             const initCmd = ImperativeConfig.instance.commandLine.replace("edit", "init");
             params.response.console.log(`File does not exist: ${configLayer.path}\n` +
                 `To create it, run "${ImperativeConfig.instance.rootCommandName} ${initCmd}".`);
@@ -44,7 +48,12 @@ export default class EditHandler implements ICommandHandler {
                     });
                 }
             }
-            ProcessUtils.openInEditor(ImperativeConfig.instance.config.api.layers.get().path, params.arguments.editor);
+            if (config.isLocked()) {
+                params.response.console.error(
+                    `Warning: 'lockConfig' is enabled. Saving "${configLayer.path}" in the editor bypasses the CLI's config lock.`
+                );
+            }
+            ProcessUtils.openInEditor(configLayer.path, params.arguments.editor);
         }
     }
 

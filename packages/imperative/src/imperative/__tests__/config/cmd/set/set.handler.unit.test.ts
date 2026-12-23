@@ -123,6 +123,58 @@ describe("Configuration Set command handler", () => {
         jest.restoreAllMocks();
     });
 
+    describe("with lockConfig enabled", () => {
+        const existing = {
+            profiles: { project_base: { type: "base", properties: { host: "example.test" }, secure: ["secret"] } },
+            defaults: { base: "project_base" }
+        };
+        const vault = { load: jest.fn(), save: jest.fn() };
+
+        beforeEach(async () => {
+            vault.save.mockClear();
+            await setupConfigToLoad(existing, { lockConfig: true, vault });
+            writeFileSyncSpy = jest.spyOn(fs, "writeFileSync").mockImplementation();
+        });
+
+        it.each([
+            { property: "host", secure: undefined, userConfig: true },
+            { property: "host", secure: true, userConfig: true },
+            { property: "secret", secure: false, userConfig: true },
+            { property: "secret", secure: true, userConfig: false }
+        ])("should reject a file edit before prompting for %j", async ({ property, secure, userConfig }) => {
+            const params = getIHandlerParametersObject();
+            params.arguments.globalConfig = false;
+            params.arguments.userConfig = userConfig;
+            params.arguments.property = `profiles.project_base.properties.${property}`;
+            params.arguments.secure = secure;
+            params.response.console.prompt = jest.fn();
+            const setSpy = jest.spyOn(ImperativeConfig.instance.config, "set");
+
+            await expect(new SetHandler().process(params)).rejects.toThrow(/config set.*lockConfig.*already listed as secure/);
+            expect(params.response.console.prompt).not.toHaveBeenCalled();
+            expect(setSpy).not.toHaveBeenCalled();
+            expect(vault.save).not.toHaveBeenCalled();
+            expect(writeFileSyncSpy).not.toHaveBeenCalled();
+        });
+
+        it.each([undefined, true])("should update an existing vault value with secure set to %s", async (secure) => {
+            const params = getIHandlerParametersObject();
+            params.arguments.globalConfig = false;
+            params.arguments.userConfig = true;
+            params.arguments.property = "profiles.project_base.properties.secret";
+            params.arguments.secure = secure;
+            params.arguments.value = "updated";
+            jest.spyOn(fs, "readFileSync").mockReturnValue(JSON.stringify(existing));
+
+            await new SetHandler().process(params);
+
+            expect(JSON.parse(vault.save.mock.calls[0][1])).toEqual({
+                [fakeProjUserPath]: { "profiles.project_base.properties.secret": "updated" }
+            });
+            expect(writeFileSyncSpy).not.toHaveBeenCalled();
+        });
+    });
+
     it("should secure a property and add it to the project configuration", async () => {
         const handler = new SetHandler();
         const params = getIHandlerParametersObject();

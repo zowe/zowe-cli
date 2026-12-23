@@ -9,8 +9,9 @@
 *
 */
 
-import { ConvertV1Profiles } from "../../../../../config";
+import { Config, ConvertV1Profiles } from "../../../../../config";
 import { IHandlerParameters } from "../../../../../cmd";
+import { ImperativeConfig } from "../../../../../utilities";
 
 import ConvertProfilesHandler from "../../../../src/config/cmd/convert-profiles/convert-profiles.handler";
 
@@ -72,6 +73,36 @@ describe("Configuration Convert Profiles command handler", () => {
             { name: "zosmfProfNm5:", type: "zosmf", error: new Error("This profile also stinks") }
         ]
     };
+
+    beforeEach(() => {
+        jest.spyOn(ImperativeConfig.instance, "config", "get").mockReturnValue({ exists: false, isLocked: () => false } as Config);
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it("should reject conversion before prompting when config creation is locked", async () => {
+        jest.spyOn(ImperativeConfig.instance.config, "isLocked").mockReturnValue(true);
+        convertSpy = jest.spyOn(ConvertV1Profiles, "convert").mockResolvedValue(fakeConvertResult);
+        const params = getIHandlerParametersObject();
+        params.arguments.delete = true;
+
+        await expect(convProfHandler.process(params)).rejects.toThrow(/config convert-profiles.*lockConfig/);
+        expect(params.response.console.prompt).not.toHaveBeenCalled();
+        expect(convertSpy).not.toHaveBeenCalled();
+    });
+
+    it("should allow V1 cleanup when a locked config already exists", async () => {
+        jest.spyOn(ImperativeConfig.instance, "config", "get").mockReturnValue({ exists: true, isLocked: () => true } as Config);
+        convertSpy = jest.spyOn(ConvertV1Profiles, "convert").mockResolvedValue(fakeConvertResult);
+        const params = getIHandlerParametersObject();
+        params.arguments.delete = true;
+        params.arguments.prompt = false;
+
+        await convProfHandler.process(params);
+        expect(convertSpy).toHaveBeenCalledWith({ deleteV1Profs: true });
+    });
 
     it("should report a set of converted profiles and NOT do any prompt", async () => {
         // pretend that convert works

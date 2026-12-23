@@ -25,7 +25,8 @@ jest.mock("strip-ansi");
 const mockParams: IHandlerParameters = {
     response: {
         console: {
-            log: jest.fn()
+            log: jest.fn(),
+            error: jest.fn()
         },
         data: {
             setObj: jest.fn()
@@ -98,6 +99,7 @@ describe("BaseAutoInitHandler", () => {
         const displayAutoInitChangesSpy = jest.spyOn(handler as any, "displayAutoInitChanges");
         jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
             config: {
+                isLocked: () => false,
                 api: mockConfigApi,
                 save: mockSave,
                 setSchema: mockSetSchema
@@ -160,6 +162,7 @@ describe("BaseAutoInitHandler", () => {
 
         jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
             config: {
+                isLocked: () => false,
                 api: mockConfigApi,
                 save: mockSave,
                 setSchema: mockSetSchema
@@ -217,6 +220,7 @@ describe("BaseAutoInitHandler", () => {
 
         jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
             config: {
+                isLocked: () => false,
                 api: mockConfigApi,
                 save: mockSave,
                 setSchema: mockSetSchema
@@ -286,6 +290,7 @@ describe("BaseAutoInitHandler", () => {
 
         jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
             config: {
+                isLocked: () => false,
                 api: mockImperativeConfigApi,
                 save: mockSave
             }
@@ -315,7 +320,23 @@ describe("BaseAutoInitHandler", () => {
         expect(displayAutoInitChangesSpy).toHaveBeenCalledTimes(0);
     });
 
-    it("should call init and do edit", async () => {
+    it.each([{}, { edit: true }, { dryRun: true }])("should reject locked config auto-init before session setup with %j", async (options) => {
+        const handler = new FakeAutoInitHandler();
+        const params = { ...mockParams, arguments: { ...mockParams.arguments, ...options } };
+        const createSession = jest.spyOn(handler, "createSessCfgFromArgs");
+        const editFileSpy = jest.spyOn(ProcessUtils, "openInEditor").mockImplementation(jest.fn());
+        jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
+            config: { isLocked: () => true }
+        } as any);
+
+        await expect(handler.process(params)).rejects.toThrow("Cannot run 'config auto-init' because 'lockConfig' is enabled.");
+
+        expect(createSession).not.toHaveBeenCalled();
+        expect(ensureCredMgrSpy).not.toHaveBeenCalled();
+        expect(editFileSpy).not.toHaveBeenCalled();
+    });
+
+    it("should open the editor after auto-init when unlocked", async () => {
         const handler = new FakeAutoInitHandler();
         const params: IHandlerParameters = {
             ...mockParams,
@@ -338,6 +359,7 @@ describe("BaseAutoInitHandler", () => {
 
         jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
             config: {
+                isLocked: () => false,
                 api: mockConfigApi,
                 save: mockSave,
                 setSchema: mockSetSchema
@@ -367,6 +389,7 @@ describe("BaseAutoInitHandler", () => {
         expect(mockConfigApi.layers.set).toHaveBeenCalledTimes(0);
         expect(ensureCredMgrSpy).toHaveBeenCalledTimes(1);
         expect(editFileSpy).toHaveBeenCalledTimes(1);
+        expect(params.response.console.error).not.toHaveBeenCalled();
         expect(displayAutoInitChangesSpy).toHaveBeenCalledTimes(1);
     });
 
@@ -393,6 +416,7 @@ describe("BaseAutoInitHandler", () => {
 
         jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
             config: {
+                isLocked: () => false,
                 api: mockConfigApi,
                 save: mockSave,
                 setSchema: mockSetSchema
@@ -474,6 +498,7 @@ describe("BaseAutoInitHandler", () => {
 
         jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
             config: {
+                isLocked: () => false,
                 api: mockImperativeConfigApi,
                 save: mockSave
             }

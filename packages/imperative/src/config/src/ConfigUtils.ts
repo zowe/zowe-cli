@@ -177,6 +177,19 @@ export class ConfigUtils {
     }
 
     /**
+     * Reject commands that require config file edits before prompting or writing files.
+     * @internal
+     */
+    public static assertConfigEditAllowed(command: string, hint?: string): void {
+        if (ImperativeConfig.instance.config.isLocked()) {
+            throw new ImperativeError({
+                msg: `Cannot run 'config ${command}' because 'lockConfig' is enabled.` + (hint ? ` ${hint}` : ""),
+                suppressDump: true
+            });
+        }
+    }
+
+    /**
      * Form an error message for failures to securely save a value.
      * @param solution Text that our caller can supply for a solution.
      * @returns ImperativeError to be thrown
