@@ -500,6 +500,14 @@ export const ZosFilesMessages: { [key: string]: IMessageDefinition } = {
     },
 
     /**
+     * Message indicating that attempt to upload a directory with multiple files to a physical sequential data set
+     * @type {IMessageDefinition}
+     */
+    uploadMemberToPhysicalSequentialDataSet: {
+        message: "A member name was specified, but the destination data set is a physical sequential data set, which does not support members."
+    },
+
+    /**
      * Message indicating that patterns were not passed.
      * @type {IMessageDefinition}
      */
@@ -861,5 +869,12 @@ export const ZosFilesMessages: { [key: string]: IMessageDefinition } = {
     aliasTargetNotFound: {
         message: "Could not determine the target data set for the specified alias. " +
             "Ensure the alias exists and is cataloged."
+    },
+
+    /**
+     * Message indicating that we were not able to list the destination data set for an upload.
+     */
+    destinationDataSetNotFound: {
+        message: "Unable to locate the destination data set '%s'."
     }
 };

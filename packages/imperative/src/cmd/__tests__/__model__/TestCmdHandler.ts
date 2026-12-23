@@ -11,7 +11,13 @@
 
 import { ICommandHandler } from "../../src/doc/handler/ICommandHandler";
 import { IHandlerParameters } from "../../src/doc/handler/IHandlerParameters";
-import { ImperativeError } from "../../../error";
+import { IImperativeError, ImperativeError } from "../../../error";
+
+export const ERROR_WITH_CONTROL_CHARS: IImperativeError = {
+    msg: "\u001b[31mHandler\u001b[39m threw\u0007 an\u009b2J imperative\u0000 error!",
+    causeErrors: '{"json\\u001b[1ACause": "causeErrors\\u001b]0;title\\u0007 are a\\u0008 JSON\\u009d object"}',
+    additionalDetails: "More\u001b[H\u001b[2K details!\u007f"
+};
 
 export default class TestCmdHandler implements ICommandHandler {
     public process(commandParameters: IHandlerParameters): Promise<void> {
@@ -29,6 +35,18 @@ export default class TestCmdHandler implements ICommandHandler {
                     additionalDetails: "More details!"
                 });
             }
+            if (commandParameters.arguments.throwImpWithControlChars) {
+                throw new ImperativeError({ ...ERROR_WITH_CONTROL_CHARS });
+            }
+            if (commandParameters.arguments.throwImpStringCauseWithControlChars) {
+                throw new ImperativeError({
+                    msg: "Handler threw an imperative error!",
+                    causeErrors: "causeErrors are\u001b[1A\u001b[2K just\u000c contained\r\n in a\tstring"
+                });
+            }
+            if (commandParameters.arguments.throwErrorWithControlChars) {
+                throw new Error("Fail\u001b[2J with\u0007 Error");
+            }
             if (commandParameters.arguments.throwImpStringCause) {
                 throw new ImperativeError({
                     msg: `Handler threw an imperative error!`,
@@ -44,6 +62,8 @@ export default class TestCmdHandler implements ICommandHandler {
 
             if (commandParameters.arguments.rejectWithMessage) {
                 reject("Rejected with a message");
+            } else if (commandParameters.arguments.rejectWithControlChars) {
+                reject("Rejected\u001b[2J with\u0007 a message");
             } else if (commandParameters.arguments.rejectWithNothing) {
                 reject();
             } else if (commandParameters.arguments.throwObject) {

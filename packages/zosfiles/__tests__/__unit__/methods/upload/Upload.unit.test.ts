@@ -28,6 +28,7 @@ import { Create } from "../../../../src/methods/create";
 import { Tag, TransferMode, ZosFilesMessages } from "../../../../src";
 import { CLIENT_PROPERTY } from "../../../../src/doc/types/ZosmfRestClientProperties";
 import { Readable } from "stream";
+import * as util from "util";
 
 describe("z/OS Files - Upload", () => {
 
@@ -982,8 +983,8 @@ describe("z/OS Files - Upload", () => {
 
             // Unit test for return etag option
             reqHeaders = [ZosmfHeaders.X_IBM_BINARY,
-                // TODO:gzip
-                // ZosmfHeaders.ACCEPT_ENCODING,
+            // TODO:gzip
+            // ZosmfHeaders.ACCEPT_ENCODING,
                 ZosmfHeaders.X_IBM_MIGRATED_RECALL_NO_WAIT,
                 { "If-Match": uploadOptions.etag },
                 ZosmfHeaders.X_IBM_RETURN_ETAG];
@@ -1011,8 +1012,8 @@ describe("z/OS Files - Upload", () => {
             // Unit test for responseTimeout
             uploadOptions.responseTimeout = 5;
             reqHeaders = [ZosmfHeaders.X_IBM_BINARY,
-                // TODO:gzip
-                // ZosmfHeaders.ACCEPT_ENCODING,
+            // TODO:gzip
+            // ZosmfHeaders.ACCEPT_ENCODING,
                 { [ZosmfHeaders.X_IBM_RESPONSE_TIMEOUT]: "5" },
                 ZosmfHeaders.X_IBM_MIGRATED_RECALL_NO_WAIT,
                 { "If-Match": uploadOptions.etag },
@@ -1286,6 +1287,7 @@ describe("z/OS Files - Upload", () => {
             response = undefined;
             error = undefined;
             listDatasetSpy.mockClear();
+            listDatasetSpy.mockReset();
             getFileListSpy.mockClear();
             readFileSpy.mockClear();
             readFileSpy.mockReturnValue(Buffer.from("buffer"));
@@ -1354,6 +1356,72 @@ describe("z/OS Files - Upload", () => {
             expect(error).toBeDefined();
             expect(error).toBe(mockError);
         });
+
+        it("should upload successfully when providing a volume serial", async () => {
+            // for uncataloged data set uploads
+            const mockFileList = ["file1"];
+            isDirSpy.mockReturnValueOnce(false);
+            writeZosmfDatasetSpy.mockResolvedValueOnce({
+                success: true,
+                commandResponse: "dummy"
+            });
+            listDatasetSpy.mockResolvedValueOnce({
+                success: true,
+                commandResponse: "Found your PDS",
+                apiResponse: {
+                    items: [
+                        {
+                            dsname: dsName,
+                            dsorg: "PO"
+                        }
+                    ],
+                    returnedRows: 1
+                }
+            });
+            getFileListSpy.mockReturnValueOnce(mockFileList);
+
+            try {
+                response = await Upload.pathToDataSet(dummySession, "dummyPath", dsName + "(FILE1)", {
+                    volume: "VOL01"
+                });
+            } catch (err) {
+                error = err;
+            }
+            expect(error).toBeUndefined();
+            expect(response).toBeDefined();
+            expect(response.success).toBe(true);
+        });
+
+        it("should throw an error when no results are returned from List.dataSet", async () => {
+            // for uncataloged data set uploads
+            const mockFileList = ["file1"];
+            isDirSpy.mockReturnValueOnce(false);
+            writeZosmfDatasetSpy.mockResolvedValueOnce({
+                success: true,
+                commandResponse: "dummy"
+            });
+            listDatasetSpy.mockResolvedValueOnce({
+                success: true,
+                commandResponse: "nothin'",
+                apiResponse: {
+                    items: [],
+                    returnedRows: 0
+                }
+            });
+            getFileListSpy.mockReturnValueOnce(mockFileList);
+
+            try {
+                response = await Upload.pathToDataSet(dummySession, "dummyPath", dsName + "(FILE1)", {
+                    volume: "VOL01"
+                });
+            } catch (err) {
+                error = err;
+            }
+            expect(error).toBeDefined();
+            expect(error.message).toBe(util.format(ZosFilesMessages.destinationDataSetNotFound.message, dsName));
+            expect(response).toBeUndefined();
+        });
+
         it("should throw error when trying to upload a directory to a data set member", async () => {
             const mockFileList = ["file1"];
             const pdsMem = `${dsName}(MEMBER)`;
@@ -1374,6 +1442,40 @@ describe("z/OS Files - Upload", () => {
             expect(error).toBeDefined();
             expect(error.message).toContain(ZosFilesMessages.uploadDirectoryToDatasetMember.message);
         });
+
+         it("should throw error when trying to upload a member to a physical sequential data set", async () => {
+            const mockFileList = ["file1"];
+            const pdsMem = `${dsName}(MEMBER)`;
+                        isDirSpy.mockReturnValueOnce(false);
+
+            getFileListSpy.mockReturnValueOnce(mockFileList);
+            writeZosmfDatasetSpy.mockResolvedValueOnce({
+                success: true,
+                commandResponse: "dummy"
+            });
+            listDatasetSpy.mockResolvedValueOnce({
+                success: true,
+                commandResponse: "uh oh it's a PS",
+                apiResponse: {
+                    items: [{
+                        dsname: dsName,
+                        dsorg: "PS"
+                    }],
+                    returnedRows: 1
+                }
+            });
+
+            try {
+                response = await Upload.pathToDataSet(dummySession, "dummyPath", pdsMem);
+            } catch (err) {
+                error = err;
+            }
+
+            expect(response).toBeUndefined();
+            expect(error).toBeDefined();
+            expect(error.message).toContain(ZosFilesMessages.uploadMemberToPhysicalSequentialDataSet.message);
+        });
+
         it("should throw error when trying to upload multiple files to a PS data set", async () => {
             const mockFileList = ["file1", "file2"];
             const mockListResponse: IZosFilesResponse = {
@@ -1408,7 +1510,7 @@ describe("z/OS Files - Upload", () => {
             expect(response).toBeUndefined();
             expect(error.message).toContain(ZosFilesMessages.uploadDirectoryToPhysicalSequentialDataSet.message);
         });
-        it("should return information when successfully uploaded multiple files", async () => {
+        it("should return information when successfully uploading multiple files", async () => {
             const mockFileList = ["file1", "file2"];
             const mockListResponse: IZosFilesResponse = {
                 success: true,
@@ -1444,7 +1546,7 @@ describe("z/OS Files - Upload", () => {
             expect(response.apiResponse[0].success).toBeTruthy();
             expect(response.apiResponse[1].success).toBeTruthy();
         });
-        it("should return information when successfully uploaded multiple files with responseTimeout", async () => {
+        it("should return information when successfully uploading multiple files with responseTimeout", async () => {
             const mockFileList = ["file1", "file2"];
             const mockListResponse: IZosFilesResponse = {
                 success: true,
@@ -1480,7 +1582,7 @@ describe("z/OS Files - Upload", () => {
             expect(response.apiResponse[0].success).toBeTruthy();
             expect(response.apiResponse[1].success).toBeTruthy();
         });
-        it("should return information when successfully uploaded a files", async () => {
+        it("should return information when a file is uploaded successfully", async () => {
             const mockFileList = ["file1"];
             const mockListResponse: IZosFilesResponse = {
                 success: true,

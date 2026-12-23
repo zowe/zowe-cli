@@ -1,5 +1,5 @@
 {
-  "version": "8.45.1",
+  "version": "8.46.0",
   "command": {
     "publish": {
       "ignoreChanges": [
