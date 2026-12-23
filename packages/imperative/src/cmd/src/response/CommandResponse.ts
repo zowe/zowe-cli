@@ -910,6 +910,11 @@ export class CommandResponse implements ICommandResponseApi {
         this.mStderr = Buffer.concat([this.mStderr, data instanceof Buffer ? data : Buffer.from(data)]);
     }
 
+    /** Get the stderr collected so far. @internal */
+    public get bufferedStderr(): Buffer {
+        return this.mStderr;
+    }
+
     /**
      * Setter for the error object in the response - automatically populated by the Command Processor if the handler
      * rejects the handler promise.

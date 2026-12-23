@@ -33,6 +33,7 @@ import { ConfigProfiles } from "../src/api";
 import { IExtendersJsonOpts } from "../src/doc/IExtenderOpts";
 import { ConfigSchema } from "../src/ConfigSchema";
 import { Logger } from "../../logger/src/Logger";
+import { TrustedConfigManager } from "../src/TrustedConfigManager";
 
 const testAppNm = "ProfInfoApp";
 const testEnvPrefix = testAppNm.toUpperCase();
@@ -75,6 +76,10 @@ describe("TeamConfig ProfileInfo tests", () => {
     beforeEach(() => {
         // set our desired app home directory into the environment
         process.env[testEnvPrefix + "_CLI_HOME"] = teamProjDir;
+        jest.spyOn(TrustedConfigManager, "list").mockReturnValue([
+            teamProjDir, userTeamProjDir, teamHomeProjDir, largeTeamProjDir, nestedTeamProjDir,
+            nestedTeamProjDirEmptyBase, nestedTeamProjDirEmptyBaseProj
+        ]);
         // mock jsonfile.writeFileSync to avoid writing files to disk during testing
         writeFileSyncMock = jest.spyOn(jsonfile, "writeFileSync").mockImplementation();
     });
@@ -346,6 +351,22 @@ describe("TeamConfig ProfileInfo tests", () => {
             const teamConfig: Config = profInfo.getTeamConfig();
             expect(teamConfig).not.toBeNull();
             expect(teamConfig.exists).toBe(true);
+        });
+
+        it("should report ignored project configs directly on ProfileInfo", async () => {
+            const projectDir = path.join(testDir, testAppNm + "_user_and_team_config_proj");
+            const profInfo = createNewProfInfo(projectDir);
+            jest.spyOn(TrustedConfigManager, "isDirTrusted").mockResolvedValue(false);
+            expect(profInfo.untrustedConfigFiles).toEqual({});
+
+            await profInfo.readProfilesFromDisk({ homeDir: teamProjDir, projectDir });
+            expect(profInfo.untrustedConfigFiles).toEqual({
+                [path.join(projectDir, `${testAppNm}.config.user.json`)]: expect.stringContaining("The file is outside a trusted directory."),
+                [path.join(projectDir, `${testAppNm}.config.json`)]: expect.stringContaining("The file is outside a trusted directory.")
+            });
+
+            await profInfo.readProfilesFromDisk({ homeDir: teamProjDir, projectDir: false });
+            expect(profInfo.untrustedConfigFiles).toEqual({});
         });
     });
 

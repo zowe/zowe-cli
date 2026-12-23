@@ -74,8 +74,7 @@ describe("Zowe daemon suite", () => {
         IO.createDirSync(prebuildsDir);
 
         // tar our EXE into a TGZ for this platform, so that we can extract it in tests
-        tar.create({
-            sync: true,
+        tar.createSync({
             gzip: true,
             cwd: zoweExeDirPath,
             file: zoweExeTgzPath

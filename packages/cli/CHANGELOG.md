@@ -2,6 +2,24 @@
 
 All notable changes to the Zowe CLI package will be documented in this file.
 
+## `8.46.0` 
+
+- BugFix: Fixed an issue where `upload` commands would fail to upload members to uncataloged partitioned data sets. [#3042](https://github.com/zowe/zowe-cli/pull/3042/changes)
+- BugFix: Improved the plain-text display of spool content in `zowe zos-jobs` commands. The JSON response is unchanged. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
+
+## `8.45.1`
+
+- BugFix: Fixed an issue where `zos-files` and `zos-jobs` commands could fail on direct z/OSMF connections for data sets, members, USS files, and jobs with `#` in their name. [#3053](https://github.com/zowe/zowe-cli/pull/3053)
+
+## `8.45.0` 
+
+- Enhancement: Added the `autoUpdate` field to the `ssh` profile schema. [#3044](https://github.com/zowe/zowe-cli/pull/3044)
+
+
+## `8.44.2`
+
+- BugFix: Updated the `tar` dependency for technical currency. [#3034](https://github.com/zowe/zowe-cli/pull/3034)
+
 ## `8.44.0`
 
 - Enhancement: Added the `--max-response-bytes` option to the `zowe zos-files view data-set`, `zowe zos-files view uss-file`, `zowe zos-jobs view spool-file-by-id`, and `zowe zos-jobs view all-spool-content` commands. These commands now fail if the content to display (for `all-spool-content`, the content of any one spool file) is larger than 64 MiB by default; increase the limit using this option to view larger content. When the limit is exceeded, the error suggests downloading the content to a file instead of viewing it. [#3011](https://github.com/zowe/zowe-cli/pull/3011)

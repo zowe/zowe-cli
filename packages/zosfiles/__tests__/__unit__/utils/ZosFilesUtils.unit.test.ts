@@ -497,7 +497,7 @@ describe("ZosFilesUtils", () => {
             const result = ZosFilesUtils.validateDSN("1DATA");
             expect(result).toEqual(false);
         });
-        
+
         it("should fail with an accented character", () => {
             const result = ZosFilesUtils.validateDSN("DATA.SÉT");
             expect(result).toEqual(false);

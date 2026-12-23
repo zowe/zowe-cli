@@ -4,8 +4,29 @@ All notable changes to the Imperative package will be documented in this file.
 
 ## Recent Changes
 
-- BugFix: Limited startup failure diagnostics to platform, architecture, and runtime versions. Command arguments and attached error reports are no longer included in the diagnostic dump. [#3032](https://github.com/zowe/zowe-cli/pull/3032)
+- BugFix: Updated the `sanitize-html` dependency for technical currency. [#3056](https://github.com/zowe/zowe-cli/pull/3056)
 - BugFix: Updated `zowe config set` to refuse to store a sensitive property (such as `password` or `tokenValue`) in plain text unless `--no-secure` is specified, or unless no credential manager is enabled. Use `--secure` to store the value securely. [#3055](https://github.com/zowe/zowe-cli/pull/3055)
+
+## `8.46.0`
+
+- Enhancement: Added the `TextUtils.stripControlCharacters` method to remove ANSI escape sequences and control characters other than tabs, line breaks, and page breaks from text. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
+- BugFix: Improved the plain-text display of error details when a command fails. The JSON response is unchanged. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
+
+## `8.45.1`
+
+- BugFix: Updated the `EncodeUri.encUriPathForZos` and `EncodeUri.encUriPathForUss` functions to encode the `#` character for every session, not only when connecting through API ML. An unencoded `#` ends the path of a request URI. [#3053](https://github.com/zowe/zowe-cli/pull/3053)
+
+## `8.44.1`
+
+- BugFix: Fixed warning and error messages not displayed in console before logger is initialized. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
+- **Breaking**: Updated config loading to skip project config files in world-writable directories and in directories that are not trusted. The checks run when project layers are loaded and again when a layer is repointed with `api.layers.activate`, and schema updates skip untrusted project layers. [#3016](https://github.com/zowe/zowe-cli/pull/3016)
+  - These checks can be bypassed with the `ZOWE_CONFIG_ALLOW_WORLD_WRITABLE` and `ZOWE_CONFIG_ALLOW_UNTRUSTED_DIRS` environment variables.
+  - In CI environments, the trusted directory check is skipped.
+  - Project directories, including the current directory and locations inside the user's home directory, can be trusted through the `trustedProjectDirs` setting in `~/.zowe/settings/imperative.json` or by accepting the trust prompt.
+  - Calling `Config.search` directly does not apply these checks, so it is a plain file finder and returns config files from any directory.
+  - Applications can prompt for directory trust with a synchronous or asynchronous `trustPromptFn` callback passed to either the `Config.load` or `ProfileInfo.readProfilesFromDisk` methods. Without `trustPromptFn`, untrusted directories are skipped.
+- BugFix: Limited startup failure diagnostics to platform, architecture, and runtime versions. Command arguments and attached error reports are no longer included in the diagnostic dump. [#3032](https://github.com/zowe/zowe-cli/pull/3032)
+- BugFix: Updated the `cross-spawn` dependency for technical currency. [#3034](https://github.com/zowe/zowe-cli/pull/3034)
 
 ## `8.44.0`
 
