@@ -12,6 +12,7 @@
 import { ICommandHandler, IHandlerParameters } from "../../../../../cmd";
 import { CliUtils, ImperativeConfig, ProcessUtils, TextUtils } from "../../../../../utilities";
 import { ImperativeError } from "../../../../../error";
+import ListHandler from "../list/list.handler";
 
 /**
  * Edit config
@@ -30,12 +31,22 @@ export default class EditHandler implements ICommandHandler {
         config.api.layers.activate(params.arguments.userConfig, params.arguments.globalConfig);
         const configLayer = config.api.layers.get();
 
-        if (!configLayer.exists) {
-            if (config.isLocked()) {
+        if (config.isLocked()) {
+            const explicitLayer = params.arguments.userConfig || params.arguments.globalConfig;
+            if (!configLayer.exists && (explicitLayer || !config.exists)) {
                 params.response.console.log(`File does not exist: ${configLayer.path}\n` +
                     "Cannot create it because the 'lockConfig' setting prevents changes to configuration files.");
                 return;
             }
+            const target = explicitLayer ? `"${configLayer.path}"` : "the merged configuration";
+            params.response.console.error(
+                "Warning: The 'lockConfig' setting prevents changes to configuration files. " +
+                `Showing ${target} read-only with 'config list'.`
+            );
+            return new ListHandler().process(params, explicitLayer ? configLayer : undefined);
+        }
+
+        if (!configLayer.exists) {
             const initCmd = ImperativeConfig.instance.commandLine.replace("edit", "init");
             params.response.console.log(`File does not exist: ${configLayer.path}\n` +
                 `To create it, run "${ImperativeConfig.instance.rootCommandName} ${initCmd}".`);
@@ -48,11 +59,6 @@ export default class EditHandler implements ICommandHandler {
                         causeErrors: new Error(`User did not trust the editor.`)
                     });
                 }
-            }
-            if (config.isLocked()) {
-                params.response.console.error(
-                    `Warning: 'lockConfig' is enabled. Saving "${configLayer.path}" in the editor bypasses the CLI's config lock.`
-                );
             }
             ProcessUtils.openInEditor(configLayer.path, params.arguments.editor);
         }

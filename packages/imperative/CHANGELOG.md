@@ -7,7 +7,7 @@ All notable changes to the Imperative package will be documented in this file.
 - Enhancement: Added the `lockConfig` setting to `~/.zowe/settings/imperative.json` to block edits to config files.
   - With `lockConfig` enabled, `zowe config init`, `zowe config auto-init`, and `zowe config import` fail immediately. `zowe config convert-profiles` cannot create a new config file.
   - `zowe config set` can only update vault values for properties already listed as secure in the selected config file.
-  - `zowe config edit` warns before opening a locked config file. Saving directly in the editor bypasses the lock.
+  - When locked, `zowe config edit` warns and displays the merged configuration with `zowe config list`. Use `--global-config` or `--user-config` to display only the selected file. The editor stays closed.
   - Applications can pass the `lockConfig` option to the `Config.load` method or the `ProfileInfo` constructor. Imperative CLIs load this option from app settings automatically.
   - Added the `Config.isLocked` method to check whether config edits are blocked.
 

@@ -11,11 +11,13 @@
 
 import EditHandler from "../../../../src/config/cmd/edit/edit.handler";
 import { IHandlerParameters } from "../../../../../cmd";
+import { ConfigConstants } from "../../../../../config";
 import { CliUtils, ImperativeConfig, ProcessUtils } from "../../../../../utilities";
 
 const getIHandlerParametersObject = (): IHandlerParameters => {
     const x: any = {
         response: {
+            format: { output: jest.fn() },
             data: {
                 setMessage: jest.fn((_setMsgArgs) => {
                     // Nothing
@@ -48,9 +50,13 @@ describe("Configuration Edit command handler", () => {
     beforeAll(() => {
         jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
             commandLine: "config edit",
+            envVariablePrefix: "TEST_CLI",
             config: {
+                exists: true,
+                maskedProperties: { defaults: { base: "merged" } },
                 isLocked: jest.fn().mockReturnValue(false),
                 api: {
+                    secure: { secureFields: jest.fn().mockReturnValue(["profiles.base.properties.password"]) },
                     layers: {
                         activate: jest.fn(),
                         get: mockConfigGetLayer
@@ -79,6 +85,7 @@ describe("Configuration Edit command handler", () => {
 
     it("should not suggest init when a locked config file is missing", async () => {
         const params = getIHandlerParametersObject();
+        params.arguments.userConfig = true;
         mockConfigGetLayer.mockReturnValueOnce({ exists: false, path: "fake" });
         jest.spyOn(ImperativeConfig.instance.config, "isLocked").mockReturnValueOnce(true);
 
@@ -98,16 +105,42 @@ describe("Configuration Edit command handler", () => {
         expect(params.response.console.error).not.toHaveBeenCalled();
     });
 
-    it("should warn before opening a locked config in the editor", async () => {
+    it.each([true, false])("should list the merged config when locked (project file exists: %s)", async (exists) => {
         const params = getIHandlerParametersObject();
+        params.arguments.editor = "custom-editor";
+        mockConfigGetLayer.mockReturnValueOnce({ exists, path: "fake" });
         jest.spyOn(ImperativeConfig.instance.config, "isLocked").mockReturnValueOnce(true);
-        const warning = jest.spyOn(params.response.console, "error");
-        const editFileSpy = jest.spyOn(ProcessUtils, "openInEditor").mockImplementation(() => {
-            expect(warning).toHaveBeenCalledWith(expect.stringContaining("lockConfig"));
-        });
+        const prompt = jest.spyOn(CliUtils, "readPrompt");
+        const editor = jest.spyOn(ProcessUtils, "openInEditor").mockImplementation(jest.fn());
 
         await new EditHandler().process(params);
-        expect(editFileSpy).toHaveBeenCalledWith("fake", undefined);
+
+        const output = { defaults: { base: "merged" } };
+        expect(params.response.console.error).toHaveBeenCalledWith(expect.stringMatching(/lockConfig.*read-only.*config list/));
+        expect(params.response.data.setObj).toHaveBeenCalledWith(output);
+        expect(params.response.format.output).toHaveBeenCalledWith({ output, format: "object" });
+        expect(prompt).not.toHaveBeenCalled();
+        expect(editor).not.toHaveBeenCalled();
+    });
+
+    it.each([[true, false], [false, true], [true, true]])("should list only the locked file (user: %s, global: %s)", async (user, global) => {
+        const params = getIHandlerParametersObject();
+        params.arguments.userConfig = user;
+        params.arguments.globalConfig = global;
+        jest.spyOn(ImperativeConfig.instance.config, "isLocked").mockReturnValueOnce(true);
+        mockConfigGetLayer.mockReturnValueOnce({
+            exists: true, path: "selected", user, global,
+            properties: { profiles: { base: { properties: { password: "secret" } } } }
+        });
+        const editor = jest.spyOn(ProcessUtils, "openInEditor").mockImplementation(jest.fn());
+
+        await new EditHandler().process(params);
+
+        expect(ImperativeConfig.instance.config.api.layers.activate).toHaveBeenCalledWith(user, global);
+        expect(params.response.data.setObj).toHaveBeenCalledWith({
+            selected: { profiles: { base: { properties: { password: ConfigConstants.SECURE_VALUE } } } }
+        });
+        expect(editor).not.toHaveBeenCalled();
     });
 
     it("should open config file in a user-supplied editor if the user trusts it", async () => {

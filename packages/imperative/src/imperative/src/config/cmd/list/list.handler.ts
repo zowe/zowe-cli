@@ -11,7 +11,7 @@
 
 import * as lodash from "lodash";
 import { ICommandHandler, IHandlerParameters } from "../../../../../cmd";
-import { ConfigConstants } from "../../../../../config";
+import { ConfigConstants, IConfigLayer } from "../../../../../config";
 import { ImperativeConfig } from "../../../../../utilities";
 import { EnvironmentalVariableSettings } from "../../../env/EnvironmentalVariableSettings";
 
@@ -20,10 +20,11 @@ export default class ListHandler implements ICommandHandler {
      * Process the command and input.
      *
      * @param {IHandlerParameters} params Parameters supplied by yargs
+     * @param selectedLayer Restrict a locked config edit to its explicitly requested file.
      *
      * @throws {ImperativeError}
      */
-    public async process(params: IHandlerParameters): Promise<void> {
+    public async process(params: IHandlerParameters, selectedLayer?: IConfigLayer): Promise<void> {
         const config = ImperativeConfig.instance.config;
         const property = params.arguments.property;
         const showSecureArgs = EnvironmentalVariableSettings.read(
@@ -33,8 +34,8 @@ export default class ListHandler implements ICommandHandler {
         // Populate the print object
         let obj: any = {};
         if (config.exists) {
-            if (params.arguments.locations) {
-                for (const layer of config.layers) {
+            if (selectedLayer || params.arguments.locations) {
+                for (const layer of selectedLayer ? [selectedLayer] : config.layers) {
                     if (layer.exists) {
                         obj[layer.path] = layer.properties;
                         if (obj[layer.path] != null && !showSecureArgs) {

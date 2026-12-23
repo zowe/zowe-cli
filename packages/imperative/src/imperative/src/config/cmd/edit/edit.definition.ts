@@ -23,7 +23,9 @@ export const editDefinition: ICommandDefinition = {
     summary: "Edit config files",
     description: `Edit an existing config file in your system's default text editor.\n\n` +
         `In a graphical environment, the application associated with JSON files will be launched. ` +
-        `In a command-line environment, vi will be launched. To override the command-line editor used, specify it with the --editor option.`,
+        `In a command-line environment, vi will be launched. To override the command-line editor used, specify it with the --editor option.\n\n` +
+        `When lockConfig is enabled, display the merged configuration with "config list". ` +
+        `Use --global-config or --user-config to display only the selected file.`,
     options: [
         {
             name: "global-config",
