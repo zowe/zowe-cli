@@ -4,6 +4,7 @@ All notable changes to the Imperative package will be documented in this file.
 
 ## Recent Changes
 
+- Enhancement: Added an option to the `console.log` and `console.error` response APIs to remove special characters from output written to a terminal. [#3047](https://github.com/zowe/zowe-cli/pull/3047)
 - BugFix: Updated the `sanitize-html` dependency for technical currency. [#3056](https://github.com/zowe/zowe-cli/pull/3056)
 
 ## `8.46.0`

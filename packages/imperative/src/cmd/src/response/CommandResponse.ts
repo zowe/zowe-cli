@@ -10,7 +10,7 @@
 */
 
 import { IImperativeError, ImperativeError } from "../../../error";
-import { IHandlerResponseConsoleApi } from "../doc/response/api/handler/IHandlerResponseConsoleApi";
+import { IHandlerResponseConsoleApi, STRIP_CONTROL_CHARACTERS } from "../doc/response/api/handler/IHandlerResponseConsoleApi";
 import { IHandlerResponseDataApi } from "../doc/response/api/handler/IHandlerResponseDataApi";
 import { ICommandResponseParms } from "../doc/response/parms/ICommandResponseParms";
 import { ICommandResponse } from "../doc/response/response/ICommandResponse";
@@ -545,15 +545,18 @@ export class CommandResponse implements ICommandResponseApi {
                  * Write a message/data to stdout. Appends a newline character if the input is of type string. If the
                  * command response indicates JSON format, then the message is automatically buffered.
                  * @param {(string | Buffer)} message - The message/data to write to stdout (can be a format string).
-                 * @param {...any[]} values - The format values. Ignored if a buffer is passed
+                 * @param {...any[]} values - The format values. Ignored if a buffer is passed. If the last value is
+                 *                             `STRIP_CONTROL_CHARACTERS`, it is not formatted. Instead, control
+                 *                             characters are removed from the message when it is written to a terminal.
                  * @returns {string} - The formatted data or the original data.toString() if a buffer was passed
                  */
                 public log(message: string | Buffer, ...values: any[]): string {
+                    const strip = outer.takeStripFlag(values);
                     let msg: string = Censor.censorRawData(message.toString(), Logger.DEFAULT_CONSOLE_NAME);
                     if (!Buffer.isBuffer(message)) {
                         msg = outer.formatMessage(msg.toString(), ...values) + "\n";
                     }
-                    outer.writeAndBufferStdout(msg);
+                    outer.writeAndBufferStdout(msg, strip);
                     return msg;
                 }
 
@@ -561,15 +564,18 @@ export class CommandResponse implements ICommandResponseApi {
                  * Write a message to stderr. Appends a newline character if the input is of type string.  If the
                  * command response indicates JSON format, then the message is automatically buffered.
                  * @param {(string | Buffer)} message - The message/data to write to stderr (can be a format string).
-                 * @param {...any[]} values - The format values.
+                 * @param {...any[]} values - The format values. If the last value is
+                 *                             `STRIP_CONTROL_CHARACTERS`, it is not formatted. Instead, control
+                 *                             characters are removed from the message when it is written to a terminal.
                  * @returns {string} - The formatted data, or the original data.toString() if a buffer was passed
                  */
                 public error(message: string | Buffer, ...values: any[]): string {
+                    const strip = outer.takeStripFlag(values);
                     let msg: string = Censor.censorRawData(message.toString(), Logger.DEFAULT_CONSOLE_NAME);
                     if (!Buffer.isBuffer(message)) {
                         msg = outer.formatMessage(msg.toString(), ...values) + "\n";
                     }
-                    outer.writeAndBufferStderr(msg);
+                    outer.writeAndBufferStderr(msg, strip);
                     return msg;
                 }
 
@@ -1043,15 +1049,32 @@ export class CommandResponse implements ICommandResponseApi {
     }
 
     /**
+     * Remove the control character flag from the format values of a console call. The flag is a trailing
+     * `STRIP_CONTROL_CHARACTERS` symbol.
+     * @private
+     * @param {any[]} values - The format values. The flag is removed from the array if it is present.
+     * @returns {boolean} - True if control characters should be removed when writing to a terminal.
+     * @memberof CommandResponse
+     */
+    private takeStripFlag(values: any[]): boolean {
+        if (values.length > 0 && values[values.length - 1] === STRIP_CONTROL_CHARACTERS) {
+            values.pop();
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Buffers to stdout and optionally prints the msg to the console.
      * @private
      * @param {(Buffer | string)} data - The data to write/buffer
+     * @param {boolean} [stripControlCharacters=false] - True to remove control characters if stdout is a terminal
      * @memberof CommandResponse
      */
-    private writeAndBufferStdout(data: Buffer | string) {
+    private writeAndBufferStdout(data: Buffer | string, stripControlCharacters = false) {
         this.bufferStdout(data);
         if (this.write()) {
-            this.writeStdout(data);
+            this.writeStdout(data, stripControlCharacters);
         }
     }
 
@@ -1059,10 +1082,11 @@ export class CommandResponse implements ICommandResponseApi {
      * Writes the data to stdout
      * @private
      * @param {(Buffer | string)} data - the data to write
+     * @param {boolean} [stripControlCharacters=false] - True to remove control characters if stdout is a terminal
      * @memberof CommandResponse
      */
-    private writeStdout(data: Buffer | string) {
-        process.stdout.write(data);
+    private writeStdout(data: Buffer | string, stripControlCharacters = false) {
+        process.stdout.write(stripControlCharacters && process.stdout.isTTY ? TextUtils.stripControlCharacters(data.toString()) : data);
         this.writeStream(DaemonRequest.create({ stdout: data.toString() }));
     }
 
@@ -1082,12 +1106,13 @@ export class CommandResponse implements ICommandResponseApi {
      * Buffers to stderr and optionally prints the msg to the console.
      * @private
      * @param {(Buffer | string)} data - The data to write/buffer
+     * @param {boolean} [stripControlCharacters=false] - True to remove control characters if stderr is a terminal
      * @memberof CommandResponse
      */
-    private writeAndBufferStderr(data: Buffer | string) {
+    private writeAndBufferStderr(data: Buffer | string, stripControlCharacters = false) {
         this.bufferStderr(data);
         if (this.write()) {
-            this.writeStderr(data);
+            this.writeStderr(data, stripControlCharacters);
         }
     }
 
@@ -1095,10 +1120,11 @@ export class CommandResponse implements ICommandResponseApi {
      * Writes the data to stderr
      * @private
      * @param {(Buffer | string)} data - the data to write to stderr
+     * @param {boolean} [stripControlCharacters=false] - True to remove control characters if stderr is a terminal
      * @memberof CommandResponse
      */
-    private writeStderr(data: Buffer | string) {
-        process.stderr.write(data);
+    private writeStderr(data: Buffer | string, stripControlCharacters = false) {
+        process.stderr.write(stripControlCharacters && process.stderr.isTTY ? TextUtils.stripControlCharacters(data.toString()) : data);
         this.writeStream(DaemonRequest.create({ stderr: data.toString() }));
     }
 

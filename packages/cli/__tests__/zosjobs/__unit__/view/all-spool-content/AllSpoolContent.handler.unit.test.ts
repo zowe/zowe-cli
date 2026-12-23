@@ -10,7 +10,7 @@
 */
 
 jest.mock("@zowe/zos-jobs-for-zowe-sdk");
-import { IHandlerParameters, ImperativeError } from "@zowe/imperative";
+import { IHandlerParameters, ImperativeError, STRIP_CONTROL_CHARACTERS } from "@zowe/imperative";
 import { GetJobs } from "@zowe/zos-jobs-for-zowe-sdk";
 import { GetJobsData } from "../../../__resources__/GetJobsData";
 import { AllSpoolContentDefinition } from "../../../../../src/zosjobs/view/all-spool-content/AllSpoolContent.definition";
@@ -134,7 +134,7 @@ describe("zos-jobs view all-spool-content handler", () => {
             { maxBufferedResponseBytes: undefined, maxDecompressedResponseBytes: undefined });
     });
 
-    it("should print spool file details and content as plain text", async () => {
+    it("should flag spool file details and content for control character removal", async () => {
         const spoolFile = {
             ...GetJobsData.SAMPLE_SPOOL_FILES[0],
             ddname: "JES\u001b[2JMSGLG",
@@ -162,8 +162,8 @@ describe("zos-jobs view all-spool-content handler", () => {
         await handler.process(params);
         expect(params.response.console.log).toHaveBeenCalledTimes(2);
         expect(params.response.console.log).toHaveBeenNthCalledWith(1, "Spool file: %s (ID #%d, Step: %s, ProcStep: %s)",
-            "JESMSGLG", spoolFile.id, "JES2", "PROC1");
-        expect(params.response.console.log).toHaveBeenNthCalledWith(2, "LINE ONE\r\n\tLINE TWO\n");
+            spoolFile.ddname, spoolFile.id, spoolFile.stepname, spoolFile.procstep, STRIP_CONTROL_CHARACTERS);
+        expect(params.response.console.log).toHaveBeenNthCalledWith(2, spoolContent, STRIP_CONTROL_CHARACTERS);
         // The JSON response keeps the content as received
         expect(params.response.data.setObj).toHaveBeenCalledWith([expect.objectContaining({ data: spoolContent })]);
     });
