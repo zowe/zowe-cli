@@ -329,7 +329,9 @@ describe("BaseAutoInitHandler", () => {
             config: { isLocked: () => true }
         } as any);
 
-        await expect(handler.process(params)).rejects.toThrow("Cannot run 'config auto-init' because 'lockConfig' is enabled.");
+        await expect(handler.process(params)).rejects.toThrow(
+            "Cannot run 'config auto-init' because the 'lockConfig' setting prevents changes to configuration files."
+        );
 
         expect(createSession).not.toHaveBeenCalled();
         expect(ensureCredMgrSpy).not.toHaveBeenCalled();

@@ -457,7 +457,9 @@ describe("Configuration Initialization command handler", () => {
         await setupConfigToLoad({ profiles: {}, defaults: {} }, { lockConfig: true });
         const ensureCredMgrSpy = jest.spyOn(OverridesLoader, "ensureCredentialManagerLoaded");
 
-        await expect(new InitHandler().process(params)).rejects.toThrow("Cannot run 'config init' because 'lockConfig' is enabled.");
+        await expect(new InitHandler().process(params)).rejects.toThrow(
+            "Cannot run 'config init' because the 'lockConfig' setting prevents changes to configuration files."
+        );
 
         expect(ensureCredMgrSpy).not.toHaveBeenCalled();
         expect(writeFileSyncSpy).not.toHaveBeenCalled();

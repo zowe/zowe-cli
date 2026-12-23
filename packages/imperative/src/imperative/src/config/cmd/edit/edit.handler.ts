@@ -32,7 +32,8 @@ export default class EditHandler implements ICommandHandler {
 
         if (!configLayer.exists) {
             if (config.isLocked()) {
-                params.response.console.log(`File does not exist: ${configLayer.path}\nCannot create it because 'lockConfig' is enabled.`);
+                params.response.console.log(`File does not exist: ${configLayer.path}\n` +
+                    "Cannot create it because the 'lockConfig' setting prevents changes to configuration files.");
                 return;
             }
             const initCmd = ImperativeConfig.instance.commandLine.replace("edit", "init");

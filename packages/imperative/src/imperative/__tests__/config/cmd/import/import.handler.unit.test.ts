@@ -101,7 +101,9 @@ describe("Configuration Import command handler", () => {
             params.arguments.location = "https://example.com/fakeapp.config.json";
             params.arguments.overwrite = true;
 
-            await expect(new ImportHandler().process(params)).rejects.toThrow("Cannot run 'config import' because 'lockConfig' is enabled.");
+            await expect(new ImportHandler().process(params)).rejects.toThrow(
+                "Cannot run 'config import' because the 'lockConfig' setting prevents changes to configuration files."
+            );
             expect(fetchConfigSpy).not.toHaveBeenCalled();
             expect(downloadSchemaSpy).not.toHaveBeenCalled();
             expect(writeFileSyncSpy).not.toHaveBeenCalled();

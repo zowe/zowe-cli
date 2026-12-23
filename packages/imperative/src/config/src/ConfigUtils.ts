@@ -183,7 +183,8 @@ export class ConfigUtils {
     public static assertConfigEditAllowed(command: string, hint?: string): void {
         if (ImperativeConfig.instance.config.isLocked()) {
             throw new ImperativeError({
-                msg: `Cannot run 'config ${command}' because 'lockConfig' is enabled.` + (hint ? ` ${hint}` : ""),
+                msg: `Cannot run 'config ${command}' because the 'lockConfig' setting prevents changes to configuration files.` +
+                    (hint ? ` ${hint}` : ""),
                 suppressDump: true
             });
         }
