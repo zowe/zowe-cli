@@ -9,7 +9,7 @@
 *
 */
 
-import { IHandlerParameters } from "@zowe/imperative";
+import { IHandlerParameters, STRIP_CONTROL_CHARACTERS } from "@zowe/imperative";
 import { CollectCommand, ICollectParms, IConsoleResponse } from "@zowe/zos-console-for-zowe-sdk";
 import { ZosmfBaseHandler } from "@zowe/zosmf-for-zowe-sdk";
 
@@ -31,7 +31,7 @@ export default class Handler extends ZosmfBaseHandler {
         const response: IConsoleResponse = await CollectCommand.collect(this.mSession, collectParms);
 
         // Print out the response
-        commandParameters.response.console.log(response.commandResponse, true);
+        commandParameters.response.console.log(response.commandResponse, STRIP_CONTROL_CHARACTERS);
 
         // Return as an object when using --response-format-json
         commandParameters.response.data.setObj(response);

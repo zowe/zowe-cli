@@ -12,6 +12,15 @@
 import { IPromptOptions } from "./IPromptOptions";
 
 /**
+ * Pass this symbol as the last argument to `console.log` or `console.error` to remove control characters (including
+ * escape sequences) from the message when it is written to a terminal. Use it for text from remote systems.
+ * The symbol is not used as a format value. Buffered output, such as the JSON response, is unchanged.
+ * @example
+ * response.console.log("Spool content:\n%s", content, STRIP_CONTROL_CHARACTERS);
+ */
+export const STRIP_CONTROL_CHARACTERS = Symbol.for("@zowe/imperative/stripControlCharacters");
+
+/**
  * Handler response API for console messages.
  * @export
  * @interface IHandlerResponseConsoleApi
@@ -20,10 +29,11 @@ export interface IHandlerResponseConsoleApi {
     /**
      * Write a message to stdout (or buffers in silent/JSON mode). Automatically appends a newline to the message.
      * @param {string} message - The message (or format string) to write to stdout.
-     * @param {...any[]} values - The format string values for substitution/formatting. If the last value is the
-     *                             boolean `true`, it is not formatted. Instead, control characters (including escape
-     *                             sequences) are removed from the message when stdout is a terminal. Use this for text
-     *                             from remote systems. Buffered output, such as the JSON response, is unchanged.
+     * @param {...any[]} values - The format string values for substitution/formatting. If the last value is
+     *                             `STRIP_CONTROL_CHARACTERS`, it is not formatted. Instead, control characters
+     *                             (including escape sequences) are removed from the message when stdout is a
+     *                             terminal. Use this for text from remote systems. Buffered output, such as the JSON
+     *                             response, is unchanged.
      * @returns {string} - The verbatim message written.
      * @memberof IHandlerResponseConsoleApi
      */
@@ -31,10 +41,11 @@ export interface IHandlerResponseConsoleApi {
     /**
      * Write a message to stderr (or buffers in silent/JSON mode). Automatically appends a newline to the message.
      * @param {string} message - The message (or format string) to write to stderr
-     * @param {...any[]} values - The format string values for substitution/formatting. If the last value is the
-     *                             boolean `true`, it is not formatted. Instead, control characters (including escape
-     *                             sequences) are removed from the message when stderr is a terminal. Use this for text
-     *                             from remote systems. Buffered output, such as the JSON response, is unchanged.
+     * @param {...any[]} values - The format string values for substitution/formatting. If the last value is
+     *                             `STRIP_CONTROL_CHARACTERS`, it is not formatted. Instead, control characters
+     *                             (including escape sequences) are removed from the message when stderr is a
+     *                             terminal. Use this for text from remote systems. Buffered output, such as the JSON
+     *                             response, is unchanged.
      * @returns {string} - The verbatim message written.
      * @memberof IHandlerResponseConsoleApi
      */

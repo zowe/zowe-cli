@@ -9,7 +9,7 @@
 *
 */
 
-import { IHandlerParameters, TextUtils } from "@zowe/imperative";
+import { IHandlerParameters, STRIP_CONTROL_CHARACTERS, TextUtils } from "@zowe/imperative";
 import { ICollectParms, IConsoleResponse, IIssueParms, IssueCommand } from "@zowe/zos-console-for-zowe-sdk";
 import { ZosmfBaseHandler } from "@zowe/zosmf-for-zowe-sdk";
 
@@ -51,7 +51,7 @@ export default class Handler extends ZosmfBaseHandler {
                 commandParameters.response.console.log(response.lastResponseKey);
             }
         } else {
-            commandParameters.response.console.log(response.commandResponse, true);
+            commandParameters.response.console.log(response.commandResponse, STRIP_CONTROL_CHARACTERS);
             if (commandParameters.arguments["include-details"]) {
                 const details = {
                     responseKey: response.lastResponseKey,

@@ -10,7 +10,7 @@
 */
 
 jest.mock("@zowe/zos-jobs-for-zowe-sdk");
-import { IHandlerParameters, ImperativeError } from "@zowe/imperative";
+import { IHandlerParameters, ImperativeError, STRIP_CONTROL_CHARACTERS } from "@zowe/imperative";
 import { GetJobs } from "@zowe/zos-jobs-for-zowe-sdk";
 import { GetJobsData } from "../../../__resources__/GetJobsData";
 import { SpoolFilesByJobidDefinition } from "../../../../../src/zosjobs/list/spool-files-by-jobid/SpoolFilesByJobid.definition";
@@ -113,7 +113,7 @@ describe("zos-jobs view spool-file-by-id handler", () => {
         expect(params.response.console.log).toHaveBeenCalledTimes(1);
         const logArgs = (params.response.console.log as jest.Mock).mock.calls[0];
         expect(logArgs[0].toString()).toBe(spoolContent);
-        expect(logArgs[1]).toBe(true);
+        expect(logArgs[1]).toBe(STRIP_CONTROL_CHARACTERS);
         // The JSON response keeps the content as received
         expect(params.response.data.setObj).toHaveBeenCalledWith(spoolContent);
     });

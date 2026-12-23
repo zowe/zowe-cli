@@ -10,7 +10,7 @@
 */
 
 import { IImperativeError, ImperativeError } from "../../../error";
-import { IHandlerResponseConsoleApi } from "../doc/response/api/handler/IHandlerResponseConsoleApi";
+import { IHandlerResponseConsoleApi, STRIP_CONTROL_CHARACTERS } from "../doc/response/api/handler/IHandlerResponseConsoleApi";
 import { IHandlerResponseDataApi } from "../doc/response/api/handler/IHandlerResponseDataApi";
 import { ICommandResponseParms } from "../doc/response/parms/ICommandResponseParms";
 import { ICommandResponse } from "../doc/response/response/ICommandResponse";
@@ -546,8 +546,8 @@ export class CommandResponse implements ICommandResponseApi {
                  * command response indicates JSON format, then the message is automatically buffered.
                  * @param {(string | Buffer)} message - The message/data to write to stdout (can be a format string).
                  * @param {...any[]} values - The format values. Ignored if a buffer is passed. If the last value is
-                 *                             the boolean `true`, it is not formatted. Instead, control characters
-                 *                             are removed from the message when it is written to a terminal.
+                 *                             `STRIP_CONTROL_CHARACTERS`, it is not formatted. Instead, control
+                 *                             characters are removed from the message when it is written to a terminal.
                  * @returns {string} - The formatted data or the original data.toString() if a buffer was passed
                  */
                 public log(message: string | Buffer, ...values: any[]): string {
@@ -564,9 +564,9 @@ export class CommandResponse implements ICommandResponseApi {
                  * Write a message to stderr. Appends a newline character if the input is of type string.  If the
                  * command response indicates JSON format, then the message is automatically buffered.
                  * @param {(string | Buffer)} message - The message/data to write to stderr (can be a format string).
-                 * @param {...any[]} values - The format values. If the last value is the boolean `true`, it is not
-                 *                             formatted. Instead, control characters are removed from the message
-                 *                             when it is written to a terminal.
+                 * @param {...any[]} values - The format values. If the last value is
+                 *                             `STRIP_CONTROL_CHARACTERS`, it is not formatted. Instead, control
+                 *                             characters are removed from the message when it is written to a terminal.
                  * @returns {string} - The formatted data, or the original data.toString() if a buffer was passed
                  */
                 public error(message: string | Buffer, ...values: any[]): string {
@@ -1050,14 +1050,14 @@ export class CommandResponse implements ICommandResponseApi {
 
     /**
      * Remove the control character flag from the format values of a console call. The flag is a trailing
-     * boolean `true`.
+     * `STRIP_CONTROL_CHARACTERS` symbol.
      * @private
      * @param {any[]} values - The format values. The flag is removed from the array if it is present.
      * @returns {boolean} - True if control characters should be removed when writing to a terminal.
      * @memberof CommandResponse
      */
     private takeStripFlag(values: any[]): boolean {
-        if (values.length > 0 && values[values.length - 1] === true) {
+        if (values.length > 0 && values[values.length - 1] === STRIP_CONTROL_CHARACTERS) {
             values.pop();
             return true;
         }

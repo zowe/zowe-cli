@@ -10,7 +10,7 @@
 */
 
 jest.mock("@zowe/zos-jobs-for-zowe-sdk");
-import { IHandlerParameters, ImperativeError } from "@zowe/imperative";
+import { IHandlerParameters, ImperativeError, STRIP_CONTROL_CHARACTERS } from "@zowe/imperative";
 import { GetJobs } from "@zowe/zos-jobs-for-zowe-sdk";
 import { GetJobsData } from "../../../__resources__/GetJobsData";
 import { AllSpoolContentDefinition } from "../../../../../src/zosjobs/view/all-spool-content/AllSpoolContent.definition";
@@ -162,8 +162,8 @@ describe("zos-jobs view all-spool-content handler", () => {
         await handler.process(params);
         expect(params.response.console.log).toHaveBeenCalledTimes(2);
         expect(params.response.console.log).toHaveBeenNthCalledWith(1, "Spool file: %s (ID #%d, Step: %s, ProcStep: %s)",
-            spoolFile.ddname, spoolFile.id, spoolFile.stepname, spoolFile.procstep, true);
-        expect(params.response.console.log).toHaveBeenNthCalledWith(2, spoolContent, true);
+            spoolFile.ddname, spoolFile.id, spoolFile.stepname, spoolFile.procstep, STRIP_CONTROL_CHARACTERS);
+        expect(params.response.console.log).toHaveBeenNthCalledWith(2, spoolContent, STRIP_CONTROL_CHARACTERS);
         // The JSON response keeps the content as received
         expect(params.response.data.setObj).toHaveBeenCalledWith([expect.objectContaining({ data: spoolContent })]);
     });

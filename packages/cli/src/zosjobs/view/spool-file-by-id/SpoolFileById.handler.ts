@@ -9,7 +9,7 @@
 *
 */
 
-import { IHandlerParameters } from "@zowe/imperative";
+import { IHandlerParameters, STRIP_CONTROL_CHARACTERS } from "@zowe/imperative";
 import { IJob, GetJobs } from "@zowe/zos-jobs-for-zowe-sdk";
 import { ZosmfBaseHandler } from "@zowe/zosmf-for-zowe-sdk";
 
@@ -43,6 +43,6 @@ export default class SpoolFileByIdHandler extends ZosmfBaseHandler {
         );
         this.data.setObj(content);
         this.data.setMessage(`Spool file "${this.mArguments.spoolfileid}" content obtained for job "${job.jobname}(${job.jobid})"`);
-        this.console.log(Buffer.from(content), true);
+        this.console.log(Buffer.from(content), STRIP_CONTROL_CHARACTERS);
     }
 }

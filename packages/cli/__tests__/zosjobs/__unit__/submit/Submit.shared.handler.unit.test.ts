@@ -11,7 +11,7 @@
 
 jest.mock("@zowe/zos-jobs-for-zowe-sdk");
 import { MonitorJobs, SubmitJobs, ISubmitJobUSSParms, ISubmitJobParms } from "@zowe/zos-jobs-for-zowe-sdk";
-import { IHandlerParameters, ImperativeError, IO } from "@zowe/imperative";
+import { IHandlerParameters, ImperativeError, IO, STRIP_CONTROL_CHARACTERS } from "@zowe/imperative";
 import * as SubmitDefinition from "../../../../src/zosjobs/submit/Submit.definition";
 import { UNIT_TEST_ZOSMF_PROF_OPTS } from "../../../../../../__tests__/__src__/TestConstants";
 import { mockHandlerParameters } from "@zowe/cli-test-utils";
@@ -391,11 +391,11 @@ describe("submit shared handler", () => {
 
             expect(params.response.console.log).toHaveBeenCalledTimes(4);
             expect(params.response.console.log).toHaveBeenNthCalledWith(1, "Spool file: %s (ID #%d, Step: %s, ProcStep: %s)",
-                spoolFiles[0].ddName, 2, spoolFiles[0].stepName, spoolFiles[0].procName, true);
-            expect(params.response.console.log).toHaveBeenNthCalledWith(2, spoolFiles[0].data, true);
+                spoolFiles[0].ddName, 2, spoolFiles[0].stepName, spoolFiles[0].procName, STRIP_CONTROL_CHARACTERS);
+            expect(params.response.console.log).toHaveBeenNthCalledWith(2, spoolFiles[0].data, STRIP_CONTROL_CHARACTERS);
             expect(params.response.console.log).toHaveBeenNthCalledWith(3, "Spool file: %s (ID #%d, Step: %s)",
-                spoolFiles[1].ddName, 3, spoolFiles[1].stepName, true);
-            expect(params.response.console.log).toHaveBeenNthCalledWith(4, spoolFiles[1].data, true);
+                spoolFiles[1].ddName, 3, spoolFiles[1].stepName, STRIP_CONTROL_CHARACTERS);
+            expect(params.response.console.log).toHaveBeenNthCalledWith(4, spoolFiles[1].data, STRIP_CONTROL_CHARACTERS);
             // The JSON response keeps the content as received
             expect(params.response.data.setObj).toHaveBeenCalledWith(spoolFiles);
         });
