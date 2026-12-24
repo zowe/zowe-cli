@@ -355,18 +355,6 @@ export class Config {
 
     // _______________________________________________________________________
     /**
-     * Get absolute file path for a config layer.
-     * For project config files, We search up from our current directory and
-     * ignore the Zowe hone directory (in case our current directory is under
-     * Zowe home.). For global config files we only retrieve config files
-     * from the Zowe home directory.
-     * Rejected project layers keep an empty path; only missing files use the default project path.
-     *
-     * @internal
-     * @param layer Enum value for config layer
-     * @param trustPromptFn Callback to use during this discovery
-     */
-    /**
      * Resolve a directory to its real, canonically cased path on Windows.
      *
      * Returns the path unchanged on other platforms, and also when it cannot be resolved, which
@@ -391,6 +379,18 @@ export class Config {
         }
     }
 
+    /**
+     * Get absolute file path for a config layer.
+     * For project config files, We search up from our current directory and
+     * ignore the Zowe hone directory (in case our current directory is under
+     * Zowe home.). For global config files we only retrieve config files
+     * from the Zowe home directory.
+     * Rejected project layers keep an empty path; only missing files use the default project path.
+     *
+     * @internal
+     * @param layer Enum value for config layer
+     * @param trustPromptFn Callback to use during this discovery
+     */
     private async layerPath(layer: Layers, trustPromptFn?: TrustPromptFn): Promise<string> {
         switch (layer) {
             case Layers.ProjectUser:
