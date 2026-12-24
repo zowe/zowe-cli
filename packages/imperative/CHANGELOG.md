@@ -5,6 +5,16 @@ All notable changes to the Imperative package will be documented in this file.
 ## Recent Changes
 
 - BugFix: Fixed an issue on Windows where running a command from the same directory with different casing, such as `ops` in CMD and `OPS` in Git Bash, stored a separate set of credentials in the secure credential store for each. The project directory is now resolved to its real path, so one directory has one set of credentials. [#2604](https://github.com/zowe/zowe-cli/issues/2604)
+- BugFix: Updated the `sanitize-html` dependency for technical currency. [#3056](https://github.com/zowe/zowe-cli/pull/3056)
+
+## `8.46.0`
+
+- Enhancement: Added the `TextUtils.stripControlCharacters` method to remove ANSI escape sequences and control characters other than tabs, line breaks, and page breaks from text. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
+- BugFix: Improved the plain-text display of error details when a command fails. The JSON response is unchanged. [#3046](https://github.com/zowe/zowe-cli/pull/3046)
+
+## `8.45.1`
+
+- BugFix: Updated the `EncodeUri.encUriPathForZos` and `EncodeUri.encUriPathForUss` functions to encode the `#` character for every session, not only when connecting through API ML. An unencoded `#` ends the path of a request URI. [#3053](https://github.com/zowe/zowe-cli/pull/3053)
 
 ## `8.44.1`
 
