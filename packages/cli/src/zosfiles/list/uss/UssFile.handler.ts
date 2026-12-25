@@ -9,17 +9,18 @@
 *
 */
 
-import { AbstractSession, IHandlerParameters } from "@zowe/imperative";
-import { List, IZosFilesResponse } from "@zowe/zos-files-for-zowe-sdk";
-import { ZosFilesBaseHandler } from "../../ZosFilesBase.handler";
+import { IResolvedBackend } from "@zowe/backend-for-zowe-sdk";
+import { IHandlerParameters } from "@zowe/imperative";
+import { IZosFilesResponse } from "@zowe/zos-files-for-zowe-sdk";
+import { BackendBaseHandler } from "../../BackendBase.handler";
 /**
  * Handler to list a unix directory
  * @param {IHandlerParameters} params - Command handler parameters
  */
-export default class USSFileHandler extends ZosFilesBaseHandler {
-    public async processWithSession(commandParameters: IHandlerParameters, session: AbstractSession): Promise<IZosFilesResponse> {
+export default class USSFileHandler extends BackendBaseHandler {
+    public async processWithBackend(commandParameters: IHandlerParameters, backend: IResolvedBackend): Promise<IZosFilesResponse> {
 
-        const response = await List.fileList(session, commandParameters.arguments.path, {
+        const response = await backend.uss.fileList(commandParameters.arguments.path, {
             maxLength: commandParameters.arguments.maxLength,
             responseTimeout: commandParameters.arguments.responseTimeout,
             tsoAccount: commandParameters.arguments.tsoAccount,

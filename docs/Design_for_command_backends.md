@@ -275,7 +275,7 @@ Some zo commands have no core equivalent: server install and uninstall, `config 
 
 ## Delivery plan
 
-1. **Prove the design with one command.** Build the registry, resolver and z/OSMF backend, and convert only `zos-files list data-set`. Add an SSH backend in zo that supports the same command.
+1. **Prove the design with one command group.** Build the registry, resolver and z/OSMF backend, and convert only `zos-files list`, which covers data sets, members, aliases, USS files and file systems. Add an SSH backend in zo for the same commands. It leaves out `list file-system`, because zo cannot list file systems, so that command shows how a missing operation is reported.
 2. **Convert the remaining commands.** Move `zos-files`, `zos-jobs`, and the console and TSO issue commands, with the conformance suite running against z/OSMF.
 3. **Complete the SSH backend.** Move the adapters to zo and correct them until they pass the conformance suite.
 4. **Release with Zowe V4.** Remove the duplicate zo commands and publish a guide for backend authors.

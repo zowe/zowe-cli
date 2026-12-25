@@ -9,7 +9,7 @@
 *
 */
 
-import { ConnectionPropsForSessCfg, IHandlerParameters, ImperativeConfig } from "@zowe/imperative";
+import { ConnectionPropsForSessCfg, IHandlerParameters, ImperativeConfig, Session } from "@zowe/imperative";
 import { List } from "@zowe/zos-files-for-zowe-sdk";
 import { BackendLoader, IBackendContext, rejectUnsupportedOptions, ZosmfBackend } from "../src";
 import { checkDataSet } from "../src/test-helpers";
@@ -136,5 +136,20 @@ describe("ZosmfBackend", () => {
         await checkDataSet(backend, source);
         expect(connect).toHaveBeenCalledTimes(1);
         expect(list.mock.calls[0][0]).toBe(list.mock.calls[1][0]);
+    });
+
+    it.each([
+        ["mvs", "allMembers", ["A.B", { pattern: "M*" }], "allMembers"],
+        ["mvs", "resolveAlias", ["A.ALIAS", { responseTimeout: 5 }], "resolveAlias"],
+        ["uss", "fileList", ["/u/me", { maxLength: 5 }], "fileList"],
+        ["uss", "listFileSystems", [{ fsname: "ZFS" }], "fs"],
+        ["uss", "listFileSystems", [{ path: "/u" }], "fsWithPath"]
+    ] as const)("%s.%s(%j) uses the session", async (group, operation, args, method) => {
+        jest.spyOn(ConnectionPropsForSessCfg, "addPropsOrPrompt").mockResolvedValue({ hostname: "fake" });
+        const result = { success: true, commandResponse: "" };
+        const list = jest.spyOn(List, method).mockResolvedValue(result);
+        const backend = new ZosmfBackend({ params: parameters() }) as any;
+        expect(await backend[group][operation](...args)).toBe(result);
+        expect(list.mock.calls).toEqual([[expect.any(Session), ...args]]);
     });
 });

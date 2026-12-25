@@ -30,7 +30,8 @@ export const FsDefinition: ICommandDefinition = {
     outputFormatOptions: true,
     handler: path.join(__dirname, "Fs.handler"),
     profile: {
-        optional: ["zosmf"]
+        optional: ["zosmf"],
+        backend: { operations: ["uss.listFileSystems"] }
     },
     options: [
         ListOptions.maxLength,

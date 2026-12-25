@@ -9,19 +9,20 @@
 *
 */
 
-import { AbstractSession, IHandlerParameters } from "@zowe/imperative";
-import { IZosFilesResponse, List } from "@zowe/zos-files-for-zowe-sdk";
-import { ZosFilesBaseHandler } from "../../ZosFilesBase.handler";
+import { IResolvedBackend } from "@zowe/backend-for-zowe-sdk";
+import { IHandlerParameters } from "@zowe/imperative";
+import { IZosFilesResponse } from "@zowe/zos-files-for-zowe-sdk";
+import { BackendBaseHandler } from "../../BackendBase.handler";
 
 /**
  * Handler to list a data sets
  * @export
  */
-export default class FsHandler extends ZosFilesBaseHandler {
-    public async processWithSession(commandParameters: IHandlerParameters, session: AbstractSession): Promise<IZosFilesResponse> {
+export default class FsHandler extends BackendBaseHandler {
+    public async processWithBackend(commandParameters: IHandlerParameters, backend: IResolvedBackend): Promise<IZosFilesResponse> {
         let response;
         if (commandParameters.arguments.path) {
-            response = await List.fsWithPath(session, {
+            response = await backend.uss.listFileSystems({
                 path: commandParameters.arguments.path,
                 fsname: null,
                 maxLength: commandParameters.arguments.maxLength,
@@ -31,7 +32,7 @@ export default class FsHandler extends ZosFilesBaseHandler {
             });
         }
         else {
-            response = await List.fs(session, {
+            response = await backend.uss.listFileSystems({
                 path: null,
                 fsname: commandParameters.arguments.fsname,
                 maxLength: commandParameters.arguments.maxLength,

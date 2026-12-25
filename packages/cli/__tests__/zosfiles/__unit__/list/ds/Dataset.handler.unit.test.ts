@@ -13,6 +13,9 @@ import { ImperativeConfig } from "@zowe/imperative";
 import { DataSetDefinition } from "../../../../../src/zosfiles/list/ds/DataSet.definition";
 import { List } from "@zowe/zos-files-for-zowe-sdk";
 import { UNIT_TEST_ZOSMF_PROF_OPTS } from "../../../../../../../__tests__/__src__/TestConstants";
+import { registerZosmfBackend } from "../../../../__src__/mocks/ZosmfBackend";
+
+registerZosmfBackend();
 
 describe("List Dataset handler", () => {
     describe("process method", () => {

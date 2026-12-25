@@ -12,6 +12,7 @@
 import { Session } from "@zowe/imperative";
 import { List } from "@zowe/zos-files-for-zowe-sdk";
 import { UNIT_TEST_ZOSMF_PROF_OPTS } from "../../../../../../../__tests__/__src__/TestConstants";
+import { zosmfBackendWithSession } from "../../../../__src__/mocks/ZosmfBackend";
 
 describe("List Alias handler", () => {
     describe("process method", () => {
@@ -42,8 +43,8 @@ describe("List Alias handler", () => {
                 protocol: "https"
             });
 
-            // Call processWithSession directly to bypass session creation
-            const response = await handler.processWithSession({
+            // Call processWithBackend directly to bypass session creation
+            const response = await handler.processWithBackend({
                 arguments: {
                     $0: "fake",
                     _: ["fake"],
@@ -62,7 +63,7 @@ describe("List Alias handler", () => {
                         endBar: jest.fn()
                     }
                 }
-            } as any, fakeSession);
+            } as any, zosmfBackendWithSession(fakeSession));
 
             expect((List as any).resolveAlias).toHaveBeenCalledTimes(1);
             expect(response.success).toBe(true);

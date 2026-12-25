@@ -139,6 +139,15 @@ export interface IUssApi {
      * @returns {Promise<zosfiles.IZosFilesResponse>}
      */
     getTag(ussPath: string): Promise<string>;
+
+    /**
+     * List mounted file systems. Zowe CLI uses this operation. It is not part of the Zowe Explorer interface.
+     *
+     * @param {zosfiles.IFsOptions} options
+     *     Set `path` to find the file system mounted at a path, or `fsname` to find a file system by name.
+     * @returns {Promise<zosfiles.IZosFilesResponse>}
+     */
+    listFileSystems(options: zosfiles.IFsOptions): Promise<zosfiles.IZosFilesResponse>;
 }
 
 /** MVS operations shared with Zowe Explorer. */
@@ -338,7 +347,7 @@ export interface IMvsApi {
      * @param {zosfiles.ISearchOptions} aliasName: data set name of the alias to resolve
      * @returns {Promise<zosfiles.IZosFilesResponse>} response containing key targetDsn to point to the original data set.
      */
-    resolveAlias(aliasName: string): Promise<zosfiles.IZosFilesResponse>;
+    resolveAlias(aliasName: string, options?: zosfiles.IZosFilesOptions): Promise<zosfiles.IZosFilesResponse>;
 }
 
 /** JES operations shared with Zowe Explorer. */

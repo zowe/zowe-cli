@@ -13,7 +13,7 @@ import { ConnectionPropsForSessCfg, ISession, Session } from "@zowe/imperative";
 import { List } from "@zowe/zos-files-for-zowe-sdk";
 import { ZosmfSession } from "@zowe/zosmf-for-zowe-sdk";
 import { IBackend, IBackendContext } from "./Backend";
-import { IMvsApi } from "./Apis";
+import { IMvsApi, IUssApi } from "./Apis";
 
 /** z/OSMF operations sharing one lazily authenticated session per invocation. */
 export default class ZosmfBackend implements IBackend {
@@ -21,13 +21,26 @@ export default class ZosmfBackend implements IBackend {
 
     public constructor(private readonly context: IBackendContext) {}
 
-    /** List data sets matching the supplied filter. */
-    public readonly mvs: Pick<IMvsApi, "dataSet"> = {
-        dataSet: async (filter, options) => {
-            this.session ??= this.createSession();
-            return List.dataSet(await this.session, filter, options);
+    /** Data set operations. */
+    public readonly mvs: Pick<IMvsApi, "dataSet" | "allMembers" | "resolveAlias"> = {
+        dataSet: async (filter, options) => List.dataSet(await this.getSession(), filter, options),
+        allMembers: async (name, options) => List.allMembers(await this.getSession(), name, options),
+        resolveAlias: async (alias, options) => List.resolveAlias(await this.getSession(), alias, options)
+    };
+
+    /** USS file and file system operations. */
+    public readonly uss: Pick<IUssApi, "fileList" | "listFileSystems"> = {
+        fileList: async (path, options) => List.fileList(await this.getSession(), path, options),
+        listFileSystems: async options => {
+            const session = await this.getSession();
+            return options.path ? List.fsWithPath(session, options) : List.fs(session, options);
         }
     };
+
+    private getSession(): Promise<Session> {
+        this.session ??= this.createSession();
+        return this.session;
+    }
 
     private async createSession(): Promise<Session> {
         const { params } = this.context;
