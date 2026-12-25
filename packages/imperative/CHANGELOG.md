@@ -4,9 +4,9 @@ All notable changes to the Imperative package will be documented in this file.
 
 ## Recent Changes
 
-- Enhancement: Added support for switchable command backends. Plug-ins can register a backend with the `backends` property of `IImperativeConfig`, and users can select one with the `defaultBackend` property in team configuration.
-- Enhancement: Added the `backend` property to `ICommandProfile`. Commands that define it accept a `--profile` option, and the type of the named profile selects the backend.
-- Enhancement: Added the `defaultForBackend` property to `ICommandOptionDefinition` to limit a default value to one backend.
+- Enhancement: Added support for switchable command backends. Plug-ins can register a backend with the `backends` property of `IImperativeConfig`, and users can select one with the `defaultBackend` property in team configuration. [#3057](https://github.com/zowe/zowe-cli/pull/3057)
+- Enhancement: Added the `backend` property to `ICommandProfile`. Commands that define it accept a `--profile` option, and the type of the named profile selects the backend. [#3057](https://github.com/zowe/zowe-cli/pull/3057)
+- Enhancement: Added the `defaultForBackend` property to `ICommandOptionDefinition` to limit a default value to one backend. [#3057](https://github.com/zowe/zowe-cli/pull/3057)
 - BugFix: Updated the `sanitize-html` dependency for technical currency. [#3056](https://github.com/zowe/zowe-cli/pull/3056)
 
 ## `8.46.0`

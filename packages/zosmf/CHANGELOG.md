@@ -4,7 +4,7 @@ All notable changes to the Zowe z/OSMF SDK package will be documented in this fi
 
 ## Recent Changes
 
-- Enhancement: Added `ZosmfSession.ZOSMF_BACKEND_CONNECTION_OPTIONS`, connection options whose default values apply only to the z/OSMF backend.
+- Enhancement: Added `ZosmfSession.ZOSMF_BACKEND_CONNECTION_OPTIONS`, connection options whose default values apply only to the z/OSMF backend. [#3057](https://github.com/zowe/zowe-cli/pull/3057)
 
 ## `8.41.0`
 
