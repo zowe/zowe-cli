@@ -1409,10 +1409,9 @@ export class ProfileInfo {
             });
         }
 
-        return ConfigSchema.buildSchema(schemaEntries.map(([type, schema]) => ({
-            type,
-            schema
-        })));
+        const profiles = schemaEntries.map(([type, schema]) => ({ type, schema }));
+        const backendTypes = ImperativeConfig.instance.loadedConfig?.backends?.map(backend => backend.profileType);
+        return backendTypes?.length ? ConfigSchema.buildSchema(profiles, backendTypes) : ConfigSchema.buildSchema(profiles);
     }
 
     /**

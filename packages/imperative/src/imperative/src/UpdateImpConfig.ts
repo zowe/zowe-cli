@@ -42,6 +42,18 @@ export class UpdateImpConfig {
     }
 
     /**
+     * Append validated backends in registration order, keeping host backends first.
+     * @param backends Backends contributed by a plug-in
+     */
+    public static addBackends(backends: IImperativeConfig["backends"]): void {
+        const config = ImperativeConfig.instance.loadedConfig;
+        if (config) {
+            config.backends ??= [];
+            config.backends.push(...backends);
+        }
+    }
+
+    /**
      * Add a new set of profiles by inserting them into the profiles of the loaded config.
      * @param {ICommandProfileTypeConfiguration[]} profiles
      *    Array of profiles to be added.

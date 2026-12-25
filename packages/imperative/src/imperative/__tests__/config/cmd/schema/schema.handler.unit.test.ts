@@ -109,6 +109,15 @@ describe("Configuration Schema command handler", () => {
         expect(JSON.parse(logText)).toMatchObject(dataObj);
     });
 
+    it("prints the registered backend types", async () => {
+        loadedConfigMock.mockReturnValueOnce({
+            profiles: testProfileConfiguration,
+            backends: [{ profileType: "custom", module: __filename }]
+        });
+        await new SchemaHandler().process(handlerParms);
+        expect(dataObj.properties.defaultBackend.enum).toEqual(["custom"]);
+    });
+
     it("should fail when Imperative config not loaded", async () => {
         loadedConfigMock.mockReturnValueOnce(undefined);
 

@@ -9,6 +9,8 @@
 *
 */
 
+import { ImperativeConfig } from "../../../../../utilities";
+import { ConfigurationValidator } from "../../../ConfigurationValidator";
 import { PMFConstants } from "../PMFConstants";
 import * as path from "path";
 import * as fs from "fs";
@@ -183,14 +185,21 @@ export async function install(
             // Update the Imperative Configuration to add the profiles introduced by the recently installed plugin
             // This might be needed outside of PLUGIN_USING_CONFIG scenarios, but we haven't had issues with other APIs before
             const globalLayer = PMFConstants.instance.PLUGIN_CONFIG.layers.find((layer) => layer.global && layer.exists);
-            if (globalLayer && Array.isArray(pluginImpConfig.profiles)) {
-                UpdateImpConfig.addProfiles(pluginImpConfig.profiles);
+            const profiles = Array.isArray(pluginImpConfig.profiles) ? pluginImpConfig.profiles : undefined;
+            const backends = Array.isArray(pluginImpConfig.backends) ? pluginImpConfig.backends.filter(ConfigurationValidator.isValidBackend) : [];
+            if (globalLayer && (profiles || backends.length)) {
+                if (profiles) {
+                    UpdateImpConfig.addProfiles(profiles);
+                }
                 const schemaInfo = PMFConstants.instance.PLUGIN_CONFIG.getSchemaInfo();
                 if (schemaInfo.local && fs.existsSync(schemaInfo.resolved)) {
                     let loadedSchema: IProfileTypeConfiguration[];
+                    let backendTypes: string[];
                     try {
                         // load schema from disk to prevent removal of profile types from other applications
-                        loadedSchema = ConfigSchema.loadSchema(readFileSync(schemaInfo.resolved));
+                        const diskSchema = readFileSync(schemaInfo.resolved);
+                        loadedSchema = ConfigSchema.loadSchema(diskSchema);
+                        backendTypes = diskSchema.properties?.defaultBackend?.enum ?? [];
                     } catch (err) {
                         iConsole.error("Error when adding new profile type for plugin %s: failed to parse schema", newPlugin.package);
                     }
@@ -201,7 +210,7 @@ export async function install(
 
                         // Determine new profile types to add to schema
                         let shouldUpdate = false;
-                        for (const profile of pluginImpConfig.profiles) {
+                        for (const profile of profiles ?? []) {
                             const existingType = loadedSchema.find((obj) => obj.type === profile.type);
                             if (existingType == null) {
                                 loadedSchema.push(profile);
@@ -223,7 +232,11 @@ export async function install(
                             // Update extenders.json (if necessary) after installing the plugin
                             ConfigUtils.writeExtendersJson(extendersJson);
                         }
-                        const schema = ConfigSchema.buildSchema(loadedSchema);
+                        const schema = ConfigSchema.buildSchema(loadedSchema, [
+                            ...backendTypes,
+                            ...(ImperativeConfig.instance.loadedConfig?.backends ?? []).map(backend => backend.profileType),
+                            ...backends.map(backend => backend.profileType)
+                        ]);
                         ConfigSchema.updateSchema({ layer: "global", schema });
                     }
                 }

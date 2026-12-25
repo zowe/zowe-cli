@@ -24,6 +24,7 @@ import { IPluginJson } from "../../../../src/plugins/doc/IPluginJson";
 import { Logger } from "../../../../../logger";
 import { PMFConstants } from "../../../../src/plugins/utilities/PMFConstants";
 import { findNpmOnPath } from "../../../../src/plugins/utilities/NpmFunctions";
+import { PluginManagementFacility } from "../../../../src/plugins/PluginManagementFacility";
 import { uninstall } from "../../../../src/plugins/utilities/npm-interface";
 import { ConfigSchema, ConfigUtils } from "../../../../../config";
 import mockTypeConfig from "../../__resources__/typeConfiguration";
@@ -304,6 +305,24 @@ describe("PMF: Uninstall Interface", () => {
                 expect(blockMocks.jsonfile.writeFileSync).not.toHaveBeenCalledTimes(2);
             }
         };
+
+        it("removes only the backend-only plugin's types while keeping host and on-disk backends", () => {
+            const blockMocks = getBlockMocks();
+            blockMocks.fs.existsSync.mockReturnValueOnce(true);
+            mocks.readFileSync.mockReturnValueOnce({ a: {} }).mockReturnValueOnce({
+                properties: { defaultBackend: { enum: ["existing", "extra"] } }
+            });
+            jest.spyOn(ConfigUtils, "readExtendersJson").mockReturnValue({ profileTypes: {} });
+            const extra = { profileType: "extra", module: __filename };
+            const host = { profileType: "host", module: __filename };
+            jest.spyOn(ImperativeConfig.instance, "loadedConfig", "get").mockReturnValue({ backends: [host, extra] });
+            jest.spyOn(PluginManagementFacility.instance, "allPluginCfgProps", "get").mockReturnValue([{
+                pluginName: packageName, npmPackageName: packageName, cliDependency: null, impDependency: null,
+                impConfig: { backends: [extra, { ...host }] }
+            }]);
+            uninstall(packageName);
+            expect(blockMocks.ConfigSchema.buildSchema).toHaveBeenCalledWith([mockTypeConfig], ["existing", "host"]);
+        });
 
         it("Removes a type from the schema if the plug-in is the last source", () => {
             expectTestSchemaMgmt({ schemaUpdated: true });

@@ -464,6 +464,23 @@ export class PluginManagementFacility {
                 this.impLogger.error("addPluginToHostCli: " + errMsg);
                 this.pluginIssues.recordIssue(pluginCfgProps.pluginName, IssueSeverity.CMD_ERROR, errMsg);
                 this.removeCmdGrpFromResolvedCliCmdTree(pluginCmdGroup);
+                return;
+            }
+        }
+
+        if (pluginCfgProps.impConfig.backends?.length) {
+            const registered = new Set(ImperativeConfig.instance.loadedConfig.backends?.map(backend => backend.profileType));
+            const backends = pluginCfgProps.impConfig.backends.filter(({ profileType }) => {
+                if (registered.has(profileType)) {
+                    this.pluginIssues.recordIssue(pluginCfgProps.pluginName, IssueSeverity.WARNING,
+                        `A backend for profile type '${profileType}' is already registered. Skipping the duplicate.`);
+                    return false;
+                }
+                registered.add(profileType);
+                return true;
+            });
+            if (backends.length) {
+                UpdateImpConfig.addBackends(backends);
             }
         }
     }
@@ -1036,10 +1053,13 @@ export class PluginManagementFacility {
             }
         }
 
+        const { backends } = pluginCfgProps.impConfig;
+        const backendOnly = backends?.length && !pluginCmdGroup.children?.length;
+
         /* Confirm that the plugin group name does not conflict with another
          * top-level item in the imperative command tree.
          */
-        if (Object.prototype.hasOwnProperty.call(pluginCfgProps.impConfig, "name")) {
+        if (!backendOnly && Object.prototype.hasOwnProperty.call(pluginCfgProps.impConfig, "name")) {
             for (const nextImpCmdDef of this.resolvedCliCmdTree.children) {
                 const conflictAndMessage = this.conflictingNameOrAlias(pluginCfgProps.pluginName,
                     pluginCmdGroup, nextImpCmdDef);
@@ -1051,7 +1071,7 @@ export class PluginManagementFacility {
             }
         }
 
-        if (!Object.prototype.hasOwnProperty.call(pluginCfgProps.impConfig, "rootCommandDescription")) {
+        if (!backendOnly && !Object.prototype.hasOwnProperty.call(pluginCfgProps.impConfig, "rootCommandDescription")) {
             this.pluginIssues.recordIssue(pluginCfgProps.pluginName, IssueSeverity.CMD_ERROR,
                 "The plugin's configuration does not contain an '" +
                 this.impConfigPropNm + ".rootCommandDescription' property.");
@@ -1062,15 +1082,22 @@ export class PluginManagementFacility {
          */
         this.validatePeerDepVersions(pluginCfgProps);
 
-        /* If a plugin does neither of the following actions, we reject it:
-         *   - define commands
-         *   - override an infrastructure component
-         */
-        if ((!pluginCmdGroup.children || pluginCmdGroup.children.length <= 0) &&
+        if (backends != null && !Array.isArray(backends)) {
+            this.pluginIssues.recordIssue(pluginCfgProps.pluginName, IssueSeverity.CFG_ERROR, "Plugin backends must be an array.");
+        } else {
+            for (const backend of backends ?? []) {
+                if (!ConfigurationValidator.isValidBackend(backend)) {
+                    this.pluginIssues.recordIssue(pluginCfgProps.pluginName, IssueSeverity.CFG_ERROR,
+                        "Each backend must specify a profileType and an absolute module path.");
+                }
+            }
+        }
+
+        if (!backends?.length && !pluginCmdGroup.children?.length &&
             (!pluginCfgProps.impConfig.overrides || Object.keys(pluginCfgProps.impConfig.overrides).length <= 0)) {
             this.pluginIssues.recordIssue(pluginCfgProps.pluginName, IssueSeverity.CFG_ERROR,
                 "The plugin defines no commands and overrides no framework components.");
-        } else {
+        } else if (pluginCmdGroup.children?.length) {
             // recursively validate the plugin's command definitions
             this.validatePluginCmdDefs(pluginCfgProps.pluginName, pluginCmdGroup.children);
         }

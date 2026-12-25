@@ -11,6 +11,8 @@
 
 import * as fs from "fs";
 import * as path from "path";
+import { PluginManagementFacility } from "../../PluginManagementFacility";
+import { ConfigurationValidator } from "../../../ConfigurationValidator";
 import { PMFConstants } from "../PMFConstants";
 import { readFileSync, writeFileSync } from "jsonfile";
 import { IPluginJson } from "../../doc/IPluginJson";
@@ -138,26 +140,35 @@ export function uninstall(packageName: string): void {
         }
 
         if (PMFConstants.instance.PLUGIN_USING_CONFIG) {
-            // Update the Imperative Configuration to add the profiles introduced by the recently installed plugin
-            // This might be needed outside of PLUGIN_USING_CONFIG scenarios, but we haven't had issues with other APIs before
             const globalLayer = PMFConstants.instance.PLUGIN_CONFIG.layers.find((layer) => layer.global && layer.exists);
             if (globalLayer) {
                 const schemaInfo = PMFConstants.instance.PLUGIN_CONFIG.getSchemaInfo();
                 if (schemaInfo.local && fs.existsSync(schemaInfo.resolved)) {
                     let loadedSchema: IProfileTypeConfiguration[];
+                    let backendTypes: string[];
                     try {
                         // load schema from disk to prevent removal of profile types from other applications
-                        loadedSchema = ConfigSchema.loadSchema(readFileSync(schemaInfo.resolved));
+                        const diskSchema = readFileSync(schemaInfo.resolved);
+                        loadedSchema = ConfigSchema.loadSchema(diskSchema);
+                        backendTypes = diskSchema.properties?.defaultBackend?.enum ?? [];
                     } catch (err) {
                         iConsole.error("Error when removing profile type for plugin %s: failed to parse schema", npmPackage);
                     }
                     // update extenders.json with any removed types - function returns the list of types to remove
                     const typesToRemove = updateAndGetRemovedTypes(npmPackage);
 
-                    // Only update global schema if there are types to remove and accessible from disk
-                    if (loadedSchema != null && typesToRemove.length > 0) {
+                    const plugin = PluginManagementFacility.instance.allPluginCfgProps.find(item => item.pluginName === npmPackage);
+                    const backends = plugin?.impConfig.backends;
+                    const removed = Array.isArray(backends) ? backends.filter(ConfigurationValidator.isValidBackend) : [];
+                    if (loadedSchema != null && (typesToRemove.length || removed.length)) {
+                        // Registered entries retain their identity. Keep the host's entry if the plug-in declared a duplicate.
+                        const remaining = (ImperativeConfig.instance.loadedConfig?.backends ?? []).filter(backend => !removed.includes(backend));
+                        const removedTypes = new Set(removed.map(backend => backend.profileType));
                         loadedSchema = loadedSchema.filter((typeCfg) => !typesToRemove.includes(typeCfg.type));
-                        const schema = ConfigSchema.buildSchema(loadedSchema);
+                        const schema = ConfigSchema.buildSchema(loadedSchema, [
+                            ...backendTypes.filter(type => !removedTypes.has(type)),
+                            ...remaining.map(backend => backend.profileType)
+                        ]);
                         ConfigSchema.updateSchema({ layer: "global", schema });
                     }
                 }

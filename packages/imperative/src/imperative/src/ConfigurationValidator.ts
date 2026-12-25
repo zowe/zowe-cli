@@ -9,6 +9,8 @@
 *
 */
 
+import { isAbsolute } from "path";
+import { IBackendConfig } from "./doc/IBackendConfig";
 import { IImperativeConfig } from "./doc/IImperativeConfig";
 import { TextUtils } from "../../utilities";
 import { ImperativeError } from "../../error";
@@ -19,6 +21,15 @@ import { ICommandProfileProperty } from "../../cmd/src/doc/profiles/definition/I
  * You should not need to call this from your CLI.
  */
 export class ConfigurationValidator {
+
+    /**
+     * Check backend metadata without resolving or loading the module.
+     * @param backend Backend declared by a plug-in
+     */
+    public static isValidBackend(backend: IBackendConfig): boolean {
+        return typeof backend?.profileType === "string" && backend.profileType.trim().length > 0 &&
+            typeof backend.module === "string" && isAbsolute(backend.module);
+    }
 
     /**
      * Validate a configuration object that has already been completely loaded from
@@ -36,7 +47,7 @@ export class ConfigurationValidator {
         if (config.productDisplayName == null) {
             throw getMissingFieldError("productDisplayName");
         }
-        if (config.commandModuleGlobs == null && config.definitions == null) {
+        if (config.commandModuleGlobs == null && config.definitions == null && !config.backends?.length) {
             throw new ImperativeError({
                 msg: "Your Imperative configuration had neither \"definitions\"" +
                 " nor \"commandModuleGlobs\". At least one of these fields is required so that the syntax for " +

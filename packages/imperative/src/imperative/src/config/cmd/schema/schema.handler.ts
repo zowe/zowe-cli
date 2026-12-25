@@ -26,13 +26,16 @@ export default class SchemaHandler implements ICommandHandler {
      */
     public async process(params: IHandlerParameters): Promise<void> {
         let profileConfigs: ICommandProfileTypeConfiguration[];
+        let backendTypes: string[];
         try {
-            profileConfigs = ImperativeConfig.instance.loadedConfig.profiles;
+            const { profiles, backends } = ImperativeConfig.instance.loadedConfig;
+            profileConfigs = profiles;
+            backendTypes = backends?.map(backend => backend.profileType);
         } catch (err) {
             params.response.console.error("Failed to load profile schemas");
             return;
         }
-        const schema = ConfigSchema.buildSchema(profileConfigs);
+        const schema = ConfigSchema.buildSchema(profileConfigs, backendTypes);
         params.response.data.setObj(schema);
         params.response.console.log(JSON.stringify(schema, null, ConfigConstants.INDENT));
     }

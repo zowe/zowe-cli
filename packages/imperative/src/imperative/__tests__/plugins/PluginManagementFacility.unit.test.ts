@@ -624,6 +624,38 @@ describe("Plugin Management Facility", () => {
 
         describe("validatePlugin function", () => {
 
+            it("registers a backend-only plugin without resolving the module or adding a command group", () => {
+                ConfigurationValidator.validate = realCfgValidator;
+                const previous = impCfg.loadedConfig;
+                const host = { profileType: "host", module: __filename };
+                const extra = { profileType: "extra", module: resolve("nonexistent-backend.js") };
+                impCfg.loadedConfig = { ...previous, backends: [host] };
+                try {
+                    PMF.addPluginToHostCli({
+                        ...basePluginCfgProps,
+                        impConfig: { name: pluginName, backends: [{ ...extra, profileType: "host" }, extra, extra] }
+                    });
+                    expect(impCfg.loadedConfig.backends).toEqual([host, extra]);
+                    expect(mockAddCmdGrpToResolvedCliCmdTree).not.toHaveBeenCalled();
+                    expect(pluginIssues.getIssueListForPlugin(pluginName)).toHaveLength(2);
+                    expect(pluginIssues.getIssueListForPlugin(pluginName)[0].issueText).toContain("host");
+                } finally {
+                    impCfg.loadedConfig = previous;
+                }
+            });
+
+            it.each([
+                { module: __filename },
+                { profileType: "extra" },
+                { profileType: "extra", module: "./relative.js" }
+            ])("rejects invalid backend metadata %j", backend => {
+                const props = { ...basePluginCfgProps, impConfig: { name: pluginName, backends: [backend] } };
+                expect(PMF.validatePlugin(props, { children: [] })).toBe(false);
+                expect(pluginIssues.getIssueListForPlugin(pluginName)[0]).toMatchObject({
+                    issueSev: IssueSeverity.CFG_ERROR, issueText: expect.stringContaining("backend")
+                });
+            });
+
             it("should record an error when both plugin group name property and npm name do not exist", () => {
                 // remove imperative cfg name and NPM pkg name properties
                 const pluginCfgPropsNoName = JSON.parse(JSON.stringify(basePluginCfgProps));
