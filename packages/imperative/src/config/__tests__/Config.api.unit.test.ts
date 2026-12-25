@@ -632,6 +632,22 @@ describe("Config API tests", () => {
             });
         });
         describe("set", () => {
+            it("keeps defaultBackend through set and merge and uses the highest layer that sets it", async () => {
+                const config = await Config.load(MY_APP);
+                const layers = config.api.layers;
+                layers.activate(false, true);
+                layers.set({ ...Config.empty(), defaultBackend: "global" });
+                layers.activate(false, false);
+                layers.set(Config.empty());
+                expect(config.properties.defaultBackend).toBe("global");
+                layers.merge({ ...Config.empty(), defaultBackend: "project" });
+                layers.merge(Config.empty());
+                expect(config.properties.defaultBackend).toBe("project");
+                layers.activate(true, false);
+                layers.set({ ...Config.empty(), defaultBackend: "user" });
+                expect(config.properties.defaultBackend).toBe("user");
+            });
+
             it("should set the current layer", async () => {
                 const config = await Config.load(MY_APP);
                 const cnfg: IConfig = {

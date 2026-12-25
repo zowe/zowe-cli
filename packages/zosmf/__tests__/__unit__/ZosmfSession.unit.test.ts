@@ -13,6 +13,14 @@ import { ZosmfSession } from "../../src/ZosmfSession";
 import { ApimlDecisionReason, ConnectionPropsForSessCfg, Session, ISession, ICommandArguments, SessConstants } from "@zowe/imperative";
 
 describe("zosmf utils", () => {
+    it("scopes connection defaults to z/OSMF on backend-aware commands", () => {
+        const defaults = ZosmfSession.ZOSMF_BACKEND_CONNECTION_OPTIONS.filter(option => option.defaultValue !== undefined);
+        expect(defaults.length).toBeGreaterThan(0);
+        for (const option of defaults) {
+            expect(option.defaultForBackend).toBe("zosmf");
+        }
+    });
+
     it("should create a session config from cmd args",  () => {
         const args: ICommandArguments = {
             $0: "zowe",

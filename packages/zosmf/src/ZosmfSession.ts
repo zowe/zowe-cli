@@ -191,6 +191,12 @@ export class ZosmfSession {
         // ZosmfSession.ZOSMF_OPTION_CERT_FILE_PASSPHRASE
     ];
 
+    /** Connection options for command groups that support backend selection. */
+    public static readonly ZOSMF_BACKEND_CONNECTION_OPTIONS: ICommandOptionDefinition[] =
+        ZosmfSession.ZOSMF_CONNECTION_OPTIONS.map(option =>
+            option.defaultValue === undefined ? option : { ...option, defaultForBackend: "zosmf" }
+        );
+
     /**
      * Given command line arguments, create an session configuration object.
      * @param {ICommandArguments} args - The arguments specified by the user

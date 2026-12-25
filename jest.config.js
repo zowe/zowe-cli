@@ -95,6 +95,12 @@ const projectConfig = {
             "coveragePathIgnorePatterns": ["packages/(?!zosjobs)"]
         },
         {
+            "displayName": "Backend SDK",
+            ...sharedConfig,
+            "roots": ["packages/backend", "mocks"],
+            "coveragePathIgnorePatterns": ["packages/(?!backend)"]
+        },
+        {
             "displayName": "z/OS Logs SDK",
             ...sharedConfig,
             "roots": ["packages/zoslogs", "mocks"],

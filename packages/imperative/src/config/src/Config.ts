@@ -706,6 +706,9 @@ export class Config {
             if (c.autoStore == null && layer.properties.autoStore != null) {
                 c.autoStore = layer.properties.autoStore;
             }
+            if (c.defaultBackend == null && layer.properties.defaultBackend != null) {
+                c.defaultBackend = layer.properties.defaultBackend;
+            }
         });
 
         // Merge the project layer profiles

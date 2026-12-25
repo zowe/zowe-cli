@@ -1203,7 +1203,13 @@ export class ProfileInfo {
 
         // if profile type schema has changed or if it doesn't exist on-disk, rebuild schema and write to disk
         if (versionChanged || !sameSchemaExists) {
-            jsonfile.writeFileSync(schemaPath, this.buildSchema([], layer), { spaces: 4 });
+            const newSchema = this.buildSchema([], layer);
+            // Apps other than the CLI have no registered backends, so keep the ones already listed on disk
+            const diskBackend = jsonfile.readFileSync(schemaPath, { throws: false })?.properties?.defaultBackend;
+            if (diskBackend != null && newSchema.properties != null) {
+                newSchema.properties.defaultBackend ??= diskBackend;
+            }
+            jsonfile.writeFileSync(schemaPath, newSchema, { spaces: 4 });
         }
 
         return true;
@@ -1409,10 +1415,9 @@ export class ProfileInfo {
             });
         }
 
-        return ConfigSchema.buildSchema(schemaEntries.map(([type, schema]) => ({
-            type,
-            schema
-        })));
+        const profiles = schemaEntries.map(([type, schema]) => ({ type, schema }));
+        const backendTypes = ImperativeConfig.instance.loadedConfig?.backends?.map(backend => backend.profileType);
+        return backendTypes?.length ? ConfigSchema.buildSchema(profiles, backendTypes) : ConfigSchema.buildSchema(profiles);
     }
 
     /**

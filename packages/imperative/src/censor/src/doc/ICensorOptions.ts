@@ -33,4 +33,10 @@ export interface ICensorOptions {
      * The command arguments for the command being executed
      */
     commandArguments?: ICommandArguments;
+
+    /**
+     * Profile types whose secure schema properties are censored in addition to those of the command definition.
+     * Their profiles are not read from the config.
+     */
+    additionalProfileTypes?: string[];
 }

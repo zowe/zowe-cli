@@ -17,6 +17,10 @@ export interface IConfig {
     defaults: { [key: string]: string };
     profiles: { [key: string]: IConfigProfile };
     autoStore?: boolean;
+    /**
+     * Profile type of the backend that backend-aware commands use by default.
+     */
+    defaultBackend?: string;
     plugins?: string[];
     /**
      * Options to pass to the credential manager when it is initialized.

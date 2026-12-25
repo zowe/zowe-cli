@@ -213,6 +213,9 @@ export class ConfigLayers extends ConfigApi {
         if (cnfg.autoStore != null) {
             layer.properties.autoStore = cnfg.autoStore;
         }
+        if (cnfg.defaultBackend != null) {
+            layer.properties.defaultBackend = cnfg.defaultBackend;
+        }
 
         if (dryRun) { return layer; }
     }

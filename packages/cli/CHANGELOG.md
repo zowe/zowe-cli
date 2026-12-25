@@ -2,6 +2,10 @@
 
 All notable changes to the Zowe CLI package will be documented in this file.
 
+## Recent Changes
+
+- Enhancement: Added the `--profile` option to the `zowe zos-files list` commands. The type of the named profile selects the backend that runs the command. z/OSMF remains the default unless `defaultBackend` is set in team configuration. [#3057](https://github.com/zowe/zowe-cli/pull/3057)
+
 ## `8.46.0` 
 
 - BugFix: Fixed an issue where `upload` commands would fail to upload members to uncataloged partitioned data sets. [#3042](https://github.com/zowe/zowe-cli/pull/3042/changes)

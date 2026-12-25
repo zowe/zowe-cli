@@ -280,9 +280,10 @@ export class ConfigSchema {
     /**
      * Dynamically builds the config schema for this CLI.
      * @param profiles The profiles supported by this CLI
+     * @param backendTypes Profile types with registered backends
      * @returns JSON schema for all supported profile types
      */
-    public static buildSchema(profiles: IProfileTypeConfiguration[]): IConfigSchema {
+    public static buildSchema(profiles: IProfileTypeConfiguration[], backendTypes?: string[]): IConfigSchema {
         const andEntries: any[] = [];
         const defaultProperties: { [key: string]: any } = {};
         profiles.forEach((profile: { type: string, schema: IProfileSchema }) => {
@@ -301,7 +302,7 @@ export class ConfigSchema {
                 type: "string"
             };
         });
-        return {
+        const schema: IConfigSchema = {
             $schema: ConfigSchema.JSON_SCHEMA,
             $version: ConfigSchema.SCHEMA_VERSION,
             type: "object",
@@ -370,6 +371,14 @@ export class ConfigSchema {
                 // }
             }
         };
+        if (backendTypes?.length) {
+            schema.properties.defaultBackend = {
+                type: "string",
+                description: "Profile type of the backend to use by default",
+                enum: Array.from(new Set(backendTypes))
+            };
+        }
+        return schema;
     }
 
     /**
@@ -402,7 +411,10 @@ export class ConfigSchema {
         const opts: IConfigUpdateSchemaOptions = { layer: "active", depth: 0, ...options ?? {} };
 
         // Build schema from loaded config if needed
-        opts.schema = opts.schema ?? ConfigSchema.buildSchema(ImperativeConfig.instance.loadedConfig.profiles);
+        if (opts.schema == null) {
+            const { profiles, backends } = ImperativeConfig.instance.loadedConfig;
+            opts.schema = ConfigSchema.buildSchema(profiles, backends?.map(backend => backend.profileType));
+        }
 
         const config = ImperativeConfig.instance.config;
         const layer = config.api.layers.get();

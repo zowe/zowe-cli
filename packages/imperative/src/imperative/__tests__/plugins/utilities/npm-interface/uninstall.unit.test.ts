@@ -24,7 +24,9 @@ import { IPluginJson } from "../../../../src/plugins/doc/IPluginJson";
 import { Logger } from "../../../../../logger";
 import { PMFConstants } from "../../../../src/plugins/utilities/PMFConstants";
 import { findNpmOnPath } from "../../../../src/plugins/utilities/NpmFunctions";
+import { PluginManagementFacility } from "../../../../src/plugins/PluginManagementFacility";
 import { uninstall } from "../../../../src/plugins/utilities/npm-interface";
+import { IImperativeConfig } from "../../../../src/doc/IImperativeConfig";
 import { ConfigSchema, ConfigUtils } from "../../../../../config";
 import mockTypeConfig from "../../__resources__/typeConfiguration";
 import { ExecUtils, ImperativeConfig } from "../../../../../utilities";
@@ -304,6 +306,48 @@ describe("PMF: Uninstall Interface", () => {
                 expect(blockMocks.jsonfile.writeFileSync).not.toHaveBeenCalledTimes(2);
             }
         };
+
+        it("removes only the backend-only plugin's types while keeping host and on-disk backends", () => {
+            const blockMocks = getBlockMocks();
+            blockMocks.fs.existsSync.mockReturnValueOnce(true);
+            mocks.readFileSync.mockReturnValueOnce({ a: {} }).mockReturnValueOnce({
+                properties: { defaultBackend: { enum: ["existing", "extra"] } }
+            });
+            jest.spyOn(ConfigUtils, "readExtendersJson").mockReturnValue({ profileTypes: {} });
+            const extra = { profileType: "extra", module: __filename };
+            const host = { profileType: "host", module: __filename };
+            jest.spyOn(ImperativeConfig.instance, "loadedConfig", "get").mockReturnValue({ backends: [host, extra] });
+            jest.spyOn(PluginManagementFacility.instance, "allPluginCfgProps", "get").mockReturnValue([{
+                pluginName: packageName, npmPackageName: packageName, cliDependency: null, impDependency: null,
+                impConfig: { backends: [extra, { ...host }] }
+            }]);
+            uninstall(packageName);
+            expect(blockMocks.ConfigSchema.buildSchema).toHaveBeenCalledWith([mockTypeConfig], ["existing", "host"]);
+        });
+
+        it("handles several uninstalls in one process and keeps a type that another plug-in still provides", () => {
+            const blockMocks = getBlockMocks();
+            jest.spyOn(ConfigUtils, "readExtendersJson").mockReturnValue({ profileTypes: {} });
+            blockMocks.ConfigSchema.loadSchema.mockReturnValue([mockTypeConfig]);
+            const [one, shared, two, sharedCopy] = ["one", "shared", "two", "shared"].map(profileType => ({ profileType, module: __filename }));
+            const loadedConfig: IImperativeConfig = { backends: [one, shared, two] };
+            jest.spyOn(ImperativeConfig.instance, "loadedConfig", "get").mockReturnValue(loadedConfig);
+            const plugin = (pluginName: string, backends: IImperativeConfig["backends"]) => ({
+                pluginName, npmPackageName: pluginName, cliDependency: null as any, impDependency: null as any, impConfig: { backends }
+            });
+            jest.spyOn(PluginManagementFacility.instance, "allPluginCfgProps", "get")
+                .mockReturnValue([plugin("a", [one, shared]), plugin("plugin1", [two, sharedCopy])]);
+            const uninstallWith = (name: string, types: string[]) => {
+                blockMocks.fs.existsSync.mockReturnValueOnce(true).mockReturnValueOnce(false);
+                mocks.readFileSync.mockReturnValueOnce({ a: {}, plugin1: {} })
+                    .mockReturnValueOnce({ properties: { defaultBackend: { enum: types } } });
+                uninstall(name);
+                return [...new Set(blockMocks.ConfigSchema.buildSchema.mock.lastCall[1])];
+            };
+            expect(uninstallWith("a", ["one", "shared", "two"])).toEqual(["shared", "two"]);
+            expect(loadedConfig.backends).toEqual([two]);
+            expect(uninstallWith("plugin1", ["shared", "two"])).toEqual([]);
+        });
 
         it("Removes a type from the schema if the plug-in is the last source", () => {
             expectTestSchemaMgmt({ schemaUpdated: true });

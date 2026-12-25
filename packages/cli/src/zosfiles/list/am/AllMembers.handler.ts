@@ -9,17 +9,18 @@
 *
 */
 
-import { AbstractSession, IHandlerParameters, TextUtils } from "@zowe/imperative";
-import { IZosFilesResponse, List } from "@zowe/zos-files-for-zowe-sdk";
-import { ZosFilesBaseHandler } from "../../ZosFilesBase.handler";
+import { IResolvedBackend } from "@zowe/backend-for-zowe-sdk";
+import { IHandlerParameters, TextUtils } from "@zowe/imperative";
+import { IZosFilesResponse } from "@zowe/zos-files-for-zowe-sdk";
+import { BackendBaseHandler } from "../../BackendBase.handler";
 
 /**
  * Handler to list a data set members
  * @export
  */
-export default class AllMembersHandler extends ZosFilesBaseHandler {
-    public async processWithSession(commandParameters: IHandlerParameters, session: AbstractSession): Promise<IZosFilesResponse> {
-        const response = await List.allMembers(session, commandParameters.arguments.dataSetName, {
+export default class AllMembersHandler extends BackendBaseHandler {
+    public async processWithBackend(commandParameters: IHandlerParameters, backend: IResolvedBackend): Promise<IZosFilesResponse> {
+        const response = await backend.mvs.allMembers(commandParameters.arguments.dataSetName, {
             volume: commandParameters.arguments.volumeSerial,
             attributes: commandParameters.arguments.attributes,
             maxLength: commandParameters.arguments.maxLength,

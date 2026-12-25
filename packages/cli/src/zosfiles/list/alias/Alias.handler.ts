@@ -9,17 +9,18 @@
 *
 */
 
-import { AbstractSession, IHandlerParameters } from "@zowe/imperative";
-import { IZosFilesResponse, List } from "@zowe/zos-files-for-zowe-sdk";
-import { ZosFilesBaseHandler } from "../../ZosFilesBase.handler";
+import { IResolvedBackend } from "@zowe/backend-for-zowe-sdk";
+import { IHandlerParameters } from "@zowe/imperative";
+import { IZosFilesResponse } from "@zowe/zos-files-for-zowe-sdk";
+import { BackendBaseHandler } from "../../BackendBase.handler";
 
 /**
  * Handler to resolve a data set alias
  * @export
  */
-export default class AliasHandler extends ZosFilesBaseHandler {
-    public async processWithSession(commandParameters: IHandlerParameters, session: AbstractSession): Promise<IZosFilesResponse> {
-        const response = await List.resolveAlias(session, commandParameters.arguments.aliasName, {
+export default class AliasHandler extends BackendBaseHandler {
+    public async processWithBackend(commandParameters: IHandlerParameters, backend: IResolvedBackend): Promise<IZosFilesResponse> {
+        const response = await backend.mvs.resolveAlias(commandParameters.arguments.aliasName, {
             responseTimeout: commandParameters.arguments.responseTimeout,
             tsoAccount: commandParameters.arguments.tsoAccount,
             tsoProcedure: commandParameters.arguments.tsoProcedure,

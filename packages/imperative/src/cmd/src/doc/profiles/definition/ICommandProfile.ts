@@ -9,6 +9,8 @@
 *
 */
 
+import { ICommandBackend } from "./ICommandBackend";
+
 /**
  * Profile load specifications - causes profiles to auto-load for this command and will cause options to be
  * exposed on the command for the user to specify the desired profile by name.
@@ -43,4 +45,11 @@ export interface ICommandProfile {
      * @memberof ICommandProfile
      */
     suppressOptions?: string[];
+    /**
+     * Makes the command backend-aware. It accepts a "--profile" option of any type that has a registered
+     * backend. Backend types listed in "required" or "optional" are replaced with the type that was selected.
+     * @type {ICommandBackend}
+     * @memberof ICommandProfile
+     */
+    backend?: ICommandBackend;
 }

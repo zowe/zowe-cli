@@ -20,7 +20,8 @@ describe("zos-files list ds command definition", () => {
         // Should not contain children since this is a command
         expect(definition.children).toBeUndefined();
 
-        // Should require a zosmf profile
+        // Retain the typed profile option and declare the backend operation.
+        expect(definition.profile.backend).toEqual({ operations: ["mvs.dataSet"] });
         expect(definition.profile.optional).toEqual(["zosmf"]);
 
         // Should only contain one positional

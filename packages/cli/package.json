@@ -54,6 +54,7 @@
     "prepublishOnly": "bash ../../scripts/bundleDaemon.sh"
   },
   "dependencies": {
+    "@zowe/backend-for-zowe-sdk": "8.46.0",
     "@zowe/core-for-zowe-sdk": "8.46.0",
     "@zowe/imperative": "8.46.0",
     "@zowe/provisioning-for-zowe-sdk": "8.46.0",

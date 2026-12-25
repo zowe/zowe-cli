@@ -62,7 +62,7 @@ const definition: ICommandDefinition = {
     passOn: [
         {
             property: "options",
-            value: [...ZosmfSession.ZOSMF_CONNECTION_OPTIONS, ...ZosFilesOptionDefinitions],
+            value: [...ZosmfSession.ZOSMF_BACKEND_CONNECTION_OPTIONS, ...ZosFilesOptionDefinitions],
             merge: true,
             ignoreNodes: [
                 {type: "group"}

@@ -42,6 +42,30 @@ export class UpdateImpConfig {
     }
 
     /**
+     * Append validated backends in registration order, keeping host backends first.
+     * @param backends Backends contributed by a plug-in
+     */
+    public static addBackends(backends: IImperativeConfig["backends"]): void {
+        const config = ImperativeConfig.instance.loadedConfig;
+        if (config) {
+            config.backends ??= [];
+            config.backends.push(...backends);
+        }
+    }
+
+    /**
+     * Remove backends that belong to an uninstalled plug-in. Entries are compared by identity,
+     * so a host backend remains when a plug-in declared the same type.
+     * @param backends Backends contributed by the plug-in
+     */
+    public static removeBackends(backends: IImperativeConfig["backends"]): void {
+        const config = ImperativeConfig.instance.loadedConfig;
+        if (config?.backends) {
+            config.backends = config.backends.filter(backend => !backends.includes(backend));
+        }
+    }
+
+    /**
      * Add a new set of profiles by inserting them into the profiles of the loaded config.
      * @param {ICommandProfileTypeConfiguration[]} profiles
      *    Array of profiles to be added.

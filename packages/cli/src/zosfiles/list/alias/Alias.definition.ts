@@ -27,7 +27,8 @@ export const AliasDefinition: ICommandDefinition = {
     type: "command",
     handler: __dirname + "/Alias.handler",
     profile: {
-        optional: ["zosmf"]
+        optional: ["zosmf"],
+        backend: { operations: ["mvs.resolveAlias"] }
     },
     positionals: [
         {

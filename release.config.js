@@ -18,6 +18,7 @@ module.exports = {
                 "zosconsole": "z/OS Console SDK",
                 "zosfiles": "z/OS Files SDK",
                 "zosjobs": "z/OS Jobs SDK",
+                "backend": "Backend SDK",
                 "zoslogs": "z/OS Logs SDK",
                 "provisioning": "Provisioning SDK",
                 "secrets": "Secrets SDK",

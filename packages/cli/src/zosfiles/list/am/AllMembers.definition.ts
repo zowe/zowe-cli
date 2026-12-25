@@ -28,7 +28,8 @@ export const AllMembersDefinition: ICommandDefinition = {
     type: "command",
     handler: __dirname + "/AllMembers.handler",
     profile: {
-        optional: ["zosmf"]
+        optional: ["zosmf"],
+        backend: { operations: ["mvs.allMembers"] }
     },
     positionals: [
         {

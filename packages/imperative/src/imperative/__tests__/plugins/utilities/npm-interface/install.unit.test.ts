@@ -455,6 +455,18 @@ describe("PMF: Install Interface", () => {
                     }
                 }
             };
+            it("adds backend-only plugin types while preserving the existing schema enum", async () => {
+                mocks.loadConfiguration.mockReturnValue({
+                    backends: [{ profileType: "extra", module: __filename }]
+                });
+                mocks.readFileSync.mockReturnValueOnce({}).mockReturnValueOnce({
+                    properties: { defaultBackend: { enum: ["existing"] } }
+                });
+                await expectTestSchemaMgmt({ schemaExists: true, newProfileType: false });
+                const schema = mocks.ConfigSchema.updateSchema.mock.calls[0][0].schema;
+                expect(schema.properties.defaultBackend.enum).toEqual(["existing", "extra"]);
+            });
+
             it("should update the schema to contain the new profile type", async () => {
                 expectTestSchemaMgmt({
                     schemaExists: true,

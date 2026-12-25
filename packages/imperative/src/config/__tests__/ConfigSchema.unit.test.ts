@@ -61,6 +61,17 @@ describe("Config Schema", () => {
             }
         }
     ];
+    it("only lists defaultBackend when backend types are present and still parses the same profiles", () => {
+        const legacy = schema.buildSchema(testProfileConfiguration);
+        expect(legacy.properties).not.toHaveProperty("defaultBackend");
+        expect(schema.buildSchema(testProfileConfiguration, [])).toEqual(legacy);
+        const extended = schema.buildSchema(testProfileConfiguration, ["first", "second", "first"]);
+        expect(extended.properties.defaultBackend).toEqual({
+            type: "string", description: expect.any(String), enum: ["first", "second"]
+        });
+        expect(schema.loadSchema(extended)).toEqual(schema.loadSchema(legacy));
+    });
+
     const testProfileConfigurationSecure: IProfileTypeConfiguration[] = [
         {
             type: "zosmf",

@@ -29,7 +29,8 @@ export const USSFileDefinition: ICommandDefinition = {
     type: "command",
     handler: __dirname + "/UssFile.handler",
     profile: {
-        optional: ["zosmf"]
+        optional: ["zosmf"],
+        backend: { operations: ["uss.fileList"] }
     },
     positionals: [
         {

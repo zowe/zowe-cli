@@ -16,6 +16,7 @@ export * from "./src/doc/handler/ICommandHandler";
 // export * from "./src/doc/handler/ICommandHandlerResponseChecker";
 // export * from "./src/doc/handler/ICommandHandlerResponseValidator";
 export * from "./src/doc/handler/IHandlerParameters";
+export * from "./src/doc/handler/ISelectedBackend";
 export * from "./src/doc/handler/IChainedHandlerEntry";
 export * from "./src/doc/handler/IChainedHandlerArgumentMapping";
 
@@ -51,6 +52,7 @@ export * from "./src/help/DefaultHelpGenerator";
 // export * from "./src/help/WebHelpManager";
 export * from "./src/help/WebHelpGenerator";
 
+export * from "./src/doc/profiles/definition/ICommandBackend";
 export * from "./src/doc/profiles/definition/ICommandProfile";
 export * from "./src/doc/profiles/definition/ICommandProfileTypeConfiguration";
 
