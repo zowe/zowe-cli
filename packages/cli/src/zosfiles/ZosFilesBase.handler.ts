@@ -24,7 +24,6 @@ import { ZosmfSession } from "@zowe/zosmf-for-zowe-sdk";
 
 /**
  * This class is used by the various zosfiles handlers as the base class for their implementation.
- * All handlers within zosfiles should extend this class.
  *
  * This class should not be used outside of the zosfiles package.
  *
@@ -40,7 +39,7 @@ export abstract class ZosFilesBaseHandler implements ICommandHandler {
      * @returns {Promise<void>}
      */
     public async process(commandParameters: IHandlerParameters): Promise<void> {
-        try {
+        await processFilesCommand(commandParameters, async () => {
             const sessCfg: ISession = ZosmfSession.createSessCfgFromArgs(
                 commandParameters.arguments
             );
@@ -48,36 +47,8 @@ export abstract class ZosFilesBaseHandler implements ICommandHandler {
                 sessCfg, commandParameters.arguments, { parms: commandParameters }
             );
             const session = new Session(sessCfgWithCreds);
-            const response = await this.processWithSession(commandParameters, session);
-
-            commandParameters.response.progress.endBar();
-            if (response.commandResponse) {
-                commandParameters.response.console.log(response.commandResponse);
-            }
-            // Return as an object when using --response-format-json
-            commandParameters.response.data.setObj(response);
-
-            // Ensure error gets thrown if request was unsuccessful.
-            // Sometimes it is useful to delay throwing an error until the end of the handler is
-            // reached, for example the upload API needs to return an API response even when it fails.
-            if (!response.success && response.commandResponse) {
-                throw new ImperativeError({
-                    msg: response.errorMessage || response.commandResponse
-                });
-            }
-        } catch (error) {
-            if (commandParameters.arguments.ignoreNotFound && error.errorCode == '404') {
-                commandParameters.response.data.setObj({ success: true });
-            } else {
-                if (error instanceof ImperativeError){
-                    throw error;
-                }
-                throw new ImperativeError({
-                    msg: error.message,
-                    causeErrors: error
-                });
-            }
-        }
+            return this.processWithSession(commandParameters, session);
+        });
     }
 
     /**
@@ -93,4 +64,41 @@ export abstract class ZosFilesBaseHandler implements ICommandHandler {
         commandParameters: IHandlerParameters,
         session: AbstractSession,
     ): Promise<IZosFilesResponse>;
+}
+
+/** Apply common zos-files output and error handling to a single operation. */
+export async function processFilesCommand(
+    commandParameters: IHandlerParameters,
+    operation: () => Promise<IZosFilesResponse>
+): Promise<void> {
+    try {
+        const response = await operation();
+        commandParameters.response.progress.endBar();
+        if (response.commandResponse) {
+            commandParameters.response.console.log(response.commandResponse);
+        }
+        // Return as an object when using --response-format-json
+        commandParameters.response.data.setObj(response);
+
+        // Ensure error gets thrown if request was unsuccessful.
+        // Sometimes it is useful to delay throwing an error until the end of the handler is
+        // reached, for example the upload API needs to return an API response even when it fails.
+        if (!response.success && response.commandResponse) {
+            throw new ImperativeError({
+                msg: response.errorMessage || response.commandResponse
+            });
+        }
+    } catch (error) {
+        if (commandParameters.arguments.ignoreNotFound && error.errorCode == '404') {
+            commandParameters.response.data.setObj({ success: true });
+        } else {
+            if (error instanceof ImperativeError || commandParameters.backend && error.errorCode != null) {
+                throw error;
+            }
+            throw new ImperativeError({
+                msg: error.message,
+                causeErrors: error
+            });
+        }
+    }
 }

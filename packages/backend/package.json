@@ -1,0 +1,58 @@
+{
+  "name": "@zowe/backend-for-zowe-sdk",
+  "version": "8.46.0",
+  "description": "Switchable mainframe backends for Zowe CLI",
+  "author": "Zowe",
+  "license": "EPL-2.0",
+  "homepage": "https://github.com/zowe/zowe-cli/tree/master/packages/backend#readme",
+  "bugs": {
+    "url": "https://github.com/zowe/zowe-cli/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zowe/zowe-cli.git"
+  },
+  "keywords": [
+    "zowe",
+    "mainframe",
+    "backend",
+    "zosmf"
+  ],
+  "files": [
+    "lib"
+  ],
+  "main": "lib/index.js",
+  "typings": "lib/index.d.ts",
+  "scripts": {
+    "build": "tsc --pretty",
+    "watch": "tsc --pretty --watch",
+    "clean": "rimraf lib",
+    "lint": "eslint \"src/**/*.ts\" \"**/__tests__/**/*.ts\"",
+    "lint:packages": "eslint \"src/**/*.ts\" --ignore-pattern \"**/__tests__/**/*.ts\"",
+    "lint:tests": "eslint \"**/__tests__/**/*.ts\"",
+    "circularDependencyCheck": "madge -c lib",
+    "typedoc": "typedoc --options ./typedoc.json ./src/",
+    "typedocSpecifySrc": "typedoc --options ./typedoc.json"
+  },
+  "devDependencies": {
+    "@zowe/imperative": "8.46.0",
+    "@zowe/zos-console-for-zowe-sdk": "8.46.0",
+    "@zowe/zos-files-for-zowe-sdk": "8.46.0",
+    "@zowe/zos-jobs-for-zowe-sdk": "8.46.0",
+    "@zowe/zos-tso-for-zowe-sdk": "8.46.0",
+    "@zowe/zos-uss-for-zowe-sdk": "8.46.0",
+    "@zowe/zosmf-for-zowe-sdk": "8.46.0"
+  },
+  "peerDependencies": {
+    "@zowe/imperative": "^8.0.0",
+    "@zowe/zos-console-for-zowe-sdk": "^8.0.0",
+    "@zowe/zos-files-for-zowe-sdk": "^8.0.0",
+    "@zowe/zos-jobs-for-zowe-sdk": "^8.0.0",
+    "@zowe/zos-tso-for-zowe-sdk": "^8.0.0",
+    "@zowe/zos-uss-for-zowe-sdk": "^8.0.0",
+    "@zowe/zosmf-for-zowe-sdk": "^8.0.0"
+  },
+  "engines": {
+    "node": ">=22.11.0"
+  }
+}

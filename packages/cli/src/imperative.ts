@@ -20,6 +20,9 @@ import { ZosUssProfile } from "@zowe/zos-uss-for-zowe-sdk";
 import { ProfileConstants } from "@zowe/core-for-zowe-sdk";
 
 const config: IImperativeConfig = {
+    backends: [
+        { profileType: "zosmf", module: require.resolve("@zowe/backend-for-zowe-sdk/lib/ZosmfBackend") }
+    ],
     productDisplayName: Constants.DISPLAY_NAME,
     commandModuleGlobs: [
         "daemon/*.definition!(.d).*s",

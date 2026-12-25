@@ -9,12 +9,15 @@
 *
 */
 
+import { ImperativeConfig } from "@zowe/imperative";
+import { DataSetDefinition } from "../../../../../src/zosfiles/list/ds/DataSet.definition";
 import { List } from "@zowe/zos-files-for-zowe-sdk";
 import { UNIT_TEST_ZOSMF_PROF_OPTS } from "../../../../../../../__tests__/__src__/TestConstants";
 
 describe("List Dataset handler", () => {
     describe("process method", () => {
         it("should list a data set if requested", async () => {
+            ImperativeConfig.instance.loadedConfig = require("../../../../../src/imperative");
             // Require the handler and create a new instance
             const handlerReq = require("../../../../../src/zosfiles/list/ds/DataSet.handler");
             const handler = new handlerReq.default();
@@ -26,7 +29,7 @@ describe("List Dataset handler", () => {
             let logMessage = "";
             let fakeSession = null;
 
-            // Mock the submit JCL function
+            // Mock the data set listing
             List.dataSet = jest.fn(async (session) => {
                 fakeSession = session;
                 return {
@@ -40,6 +43,8 @@ describe("List Dataset handler", () => {
 
             // Invoke the handler with a full set of mocked arguments and response functions
             await handler.process({
+                backend: { profileType: "zosmf" },
+                definition: DataSetDefinition,
                 arguments: {
                     $0: "fake",
                     _: ["fake"],

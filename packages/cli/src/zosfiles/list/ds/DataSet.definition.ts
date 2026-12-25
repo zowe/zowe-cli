@@ -29,7 +29,8 @@ export const DataSetDefinition: ICommandDefinition = {
     type: "command",
     handler: path.join(__dirname, "DataSet.handler"),
     profile: {
-        optional: ["zosmf"]
+        optional: ["zosmf"],
+        backend: { operations: ["mvs.dataSet"] }
     },
     positionals: [
         {
