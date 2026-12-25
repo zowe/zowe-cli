@@ -504,6 +504,14 @@ export class CommandPreparer {
          * Append any profile related options
          */
         if (definition.profile != null) {
+            if (definition.profile.backend) {
+                definition.options.push({
+                    name: "profile",
+                    group: "Profile Options",
+                    description: "The name of a profile of any type that has a backend. The profile type selects the backend.",
+                    type: "string"
+                });
+            }
             let types: string[] = [];
             if (definition.profile.required) {
                 types = types.concat(definition.profile.required);

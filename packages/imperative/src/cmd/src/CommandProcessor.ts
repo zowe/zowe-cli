@@ -10,6 +10,7 @@
 */
 
 import { ICommandDefinition } from "./doc/ICommandDefinition";
+import { BackendResolver } from "./BackendResolver";
 import { CommandUtils } from "./utils/CommandUtils";
 import { Arguments } from "yargs";
 import { ICommandValidatorResponse } from "./doc/response/response/ICommandValidatorResponse";
@@ -45,6 +46,13 @@ import { Censor } from "../../censor/src/Censor";
 import { EnvironmentalVariableSettings } from "../../imperative/src/env/EnvironmentalVariableSettings";
 import { ConnectionPropsForSessCfg } from "../../rest/src/session/ConnectionPropsForSessCfg";
 import { ISession } from "../../rest/src/session/doc/ISession";
+
+/** State shared only within one invocation, including when a daemon reuses the processor. */
+interface IInvocation {
+    definition: ICommandDefinition;
+    backend?: IHandlerParameters["backend"];
+    params?: IInvokeCommandParms;
+}
 
 /**
  * Internal interface for the command processor that is used by the CLI for `--show-inputs-only`
@@ -329,13 +337,15 @@ export class CommandProcessor {
      * already provides - ideally, we would like to maintain control over all errors and messages for consistency).
      * @param {ICommandArguments} commandArguments: The input command arguments from the command line.
      * @param {CommandResponse} responseObject: Response object to print.
+     * @param definition Effective definition for this invocation.
      * @return {Promise<ICommandValidatorResponse>}: Promise to be fulfilled when validation is complete.
      */
-    public async validate(commandArguments: ICommandArguments, responseObject: CommandResponse): Promise<ICommandValidatorResponse> {
+    public async validate(commandArguments: ICommandArguments, responseObject: CommandResponse,
+        definition = this.mDefinition): Promise<ICommandValidatorResponse> {
         ImperativeExpect.toNotBeNullOrUndefined(commandArguments, `${CommandProcessor.ERROR_TAG} validate(): No command arguments supplied.`);
         ImperativeExpect.toNotBeNullOrUndefined(responseObject, `${CommandProcessor.ERROR_TAG} validate(): No response object supplied.`);
         this.log.info(`Performing syntax validation for command "${this.definition.name}"...`);
-        return new SyntaxValidator(this.mDefinition, this.mFullDefinition).validate(responseObject, commandArguments);
+        return new SyntaxValidator(definition, this.mFullDefinition).validate(responseObject, commandArguments);
     }
 
     /**
@@ -367,10 +377,12 @@ export class CommandProcessor {
                 `${CommandProcessor.ERROR_TAG} invoke(): Cannot invoke the handler for command "${this.definition.name}". The handler is blank.`);
         }
 
-        // Set up the censored options
+        const invocation: IInvocation = { definition: this.definition, params };
+        const backendAware = !!invocation.definition.profile?.backend;
+        // Defer profile lookups until selection, including after a daemon reload.
         Censor.setCensoredOptions({
             profiles: ImperativeConfig.instance.loadedConfig?.profiles,
-            config: ImperativeConfig.instance.config,
+            config: backendAware ? undefined : ImperativeConfig.instance.config,
             commandDefinition: this.definition,
             commandArguments: params.arguments
         });
@@ -421,7 +433,7 @@ export class CommandProcessor {
                 });
                 Censor.setCensoredOptions({
                     profiles: ImperativeConfig.instance.loadedConfig?.profiles,
-                    config: cliConfig,
+                    config: backendAware ? undefined : cliConfig,
                     commandDefinition: this.definition,
                     commandArguments: params.arguments
                 });
@@ -432,14 +444,8 @@ export class CommandProcessor {
                 prepareResponse.console.error(`Warning: ${trustMessage}`);
             }
 
-            const commandLine = Censor.censorCommandLine(ImperativeConfig.instance.commandLine || this.commandLine, params.arguments);
-            this.log.info(`Invoking command "${this.definition.name}"...`);
-            this.log.info(`Command issued:\n\n${TextUtils.prettyJson(this.rootCommand + " " + commandLine)}`);
-            this.log.trace(`Invoke parameters:\n${this.censoredInspect(params, { depth: null })}`);
-            this.log.trace(`Command definition:\n${inspect(this.definition, { depth: null })}`);
-
-            this.log.info(`Preparing (loading profiles, reading stdin, etc.) execution of "${this.definition.name}" command...`);
-            preparedArgs = await this.prepare(prepareResponse, params.arguments);
+            if (!backendAware) this.logInvocation(params, invocation.definition);
+            preparedArgs = await this.prepare(prepareResponse, params.arguments, invocation);
         } catch (prepareErr) {
 
             // Indicate that the command has failed
@@ -456,6 +462,8 @@ export class CommandProcessor {
             const impErr: IImperativeError = {
                 msg: err
             };
+
+            if (backendAware && prepareErr.errorCode) impErr.errorCode = prepareErr.errorCode;
 
             // If details are present and of type "string", output the additional details
             if ((prepareErr as ImperativeError).details != null &&
@@ -474,7 +482,8 @@ export class CommandProcessor {
         // Recreate the response object with the update params from prepare.
         params.arguments = preparedArgs;
         Censor.setCommandArguments(preparedArgs);
-        const response = this.constructResponseObject(params);
+        const { definition, backend } = invocation;
+        const response = this.constructResponseObject(params, definition);
         response.succeeded();
         response.bufferStderr(prepareResponse.bufferedStderr);
 
@@ -482,8 +491,8 @@ export class CommandProcessor {
         if (this.promptPhrase != null) {
             try {
                 // prompt for any requested positionals
-                if (this.definition.positionals != null && this.definition.positionals.length > 0) {
-                    for (const positional of this.definition.positionals) {
+                if (definition.positionals != null && definition.positionals.length > 0) {
+                    for (const positional of definition.positionals) {
                         // convert if positional is an array designated by "..."
                         const positionalName = positional.name.replace("...", "");
                         // check if value provided
@@ -521,8 +530,8 @@ export class CommandProcessor {
                     }
                 }
                 // prompt for any requested --options
-                if (this.definition.options != null && this.definition.options.length > 0) {
-                    for (const option of this.definition.options) {
+                if (definition.options != null && definition.options.length > 0) {
+                    for (const option of definition.options) {
                         // check if value provided
                         if (preparedArgs[option.name] != null) {
                             // string processing
@@ -574,7 +583,7 @@ export class CommandProcessor {
             } catch (e) {
                 const errMsg: string = `Unexpected prompting error`;
                 const errReason: string = errMsg + ": " + e.message + e.stack;
-                this.log.error(`Prompting for command "${this.definition.name}" has failed unexpectedly: ${errReason}`);
+                this.log.error(`Prompting for command "${definition.name}" has failed unexpectedly: ${errReason}`);
                 response.data.setMessage(errReason);
                 response.console.errorHeader(errMsg);
                 response.console.error(e.message);
@@ -592,11 +601,11 @@ export class CommandProcessor {
         // Validate that the syntax is correct for the command
         let validator: ICommandValidatorResponse;
         try {
-            validator = await this.validate(preparedArgs, response);
+            validator = await this.validate(preparedArgs, response, definition);
         } catch (e) {
             const errMsg: string = `Unexpected syntax validation error`;
             const errReason: string = errMsg + ": " + e.message;
-            this.log.error(`Validation for command "${this.definition.name}" has failed unexpectedly: ${errReason}`);
+            this.log.error(`Validation for command "${definition.name}" has failed unexpectedly: ${errReason}`);
             response.data.setMessage(errReason);
             response.console.errorHeader(errMsg);
             response.console.error(e.message);
@@ -617,9 +626,9 @@ export class CommandProcessor {
         // Invoke the handler
         this.log.info(`Invoking process method of handler for "${this.mDefinition.name}" command.`);
 
-        if (this.definition.handler != null) {
+        if (definition.handler != null) {
             // single handler - no chained handlers
-            const handler: ICommandHandler = this.attemptHandlerLoad(response, this.definition.handler);
+            const handler: ICommandHandler = this.attemptHandlerLoad(response, definition.handler);
             if (handler == null) {
                 // if the handler load failed
                 return this.finishResponse(response);
@@ -629,7 +638,8 @@ export class CommandProcessor {
                 response,
                 arguments: preparedArgs,
                 positionals: preparedArgs._,
-                definition: this.definition,
+                definition,
+                ...backend && { backend },
                 fullDefinition: this.fullDefinition,
                 stdin: this.getStdinStream()
             };
@@ -641,7 +651,7 @@ export class CommandProcessor {
                 }
             } catch (processErr) {
 
-                this.handleHandlerError(processErr, response, this.definition.handler);
+                this.handleHandlerError(processErr, response, definition.handler);
 
                 CliUtils.showMsgWhenDeprecated(handlerParms);
 
@@ -649,7 +659,7 @@ export class CommandProcessor {
                 return this.finishResponse(response);
             }
 
-            this.log.info(`Handler for command "${this.definition.name}" succeeded.`);
+            this.log.info(`Handler for command "${definition.name}" succeeded.`);
             response.succeeded();
             response.endProgressBar();
 
@@ -658,7 +668,7 @@ export class CommandProcessor {
             // Return the response to the caller
             return this.finishResponse(response);
 
-        } else if (this.definition.chainedHandlers != null) {
+        } else if (definition.chainedHandlers != null) {
             // chained handlers - no single handler
             const chainedResponses: any[] = [];
 
@@ -671,7 +681,8 @@ export class CommandProcessor {
                     response,
                     arguments: preparedArgs,
                     positionals: preparedArgs._,
-                    definition: this.definition,
+                    definition,
+                    ...backend && { backend },
                     fullDefinition: this.fullDefinition,
                     stdin: this.getStdinStream()
                 });
@@ -679,12 +690,12 @@ export class CommandProcessor {
                 response.endProgressBar();
                 return this.finishResponse(response);
             } else {
-                this.log.debug("Attempting to invoke %d chained handlers for command: '%s'", this.definition.chainedHandlers.length,
-                    this.definition.name);
-                for (let chainedHandlerIndex = 0; chainedHandlerIndex < this.definition.chainedHandlers.length; chainedHandlerIndex++) {
-                    const chainedHandler = this.definition.chainedHandlers[chainedHandlerIndex];
+                this.log.debug("Attempting to invoke %d chained handlers for command: '%s'", definition.chainedHandlers.length,
+                    definition.name);
+                for (let chainedHandlerIndex = 0; chainedHandlerIndex < definition.chainedHandlers.length; chainedHandlerIndex++) {
+                    const chainedHandler = definition.chainedHandlers[chainedHandlerIndex];
                     this.log.debug("Loading chained handler '%s' (%d of %d)",
-                        chainedHandler.handler, chainedHandlerIndex + 1, this.definition.chainedHandlers.length);
+                        chainedHandler.handler, chainedHandlerIndex + 1, definition.chainedHandlers.length);
                     const handler: ICommandHandler = this.attemptHandlerLoad(response, chainedHandler.handler);
                     if (handler == null) {
                         // if the handler load failed
@@ -697,7 +708,7 @@ export class CommandProcessor {
                         arguments: params.arguments,
                         silent: chainedHandler.silent,
                         responseFormat: params.arguments[Constants.JSON_OPTION] ? "json" : "default"
-                    });
+                    }, definition);
 
                     // make sure the new chained response preserves output
                     chainedResponse.bufferStdout(bufferedStdOut);
@@ -708,14 +719,15 @@ export class CommandProcessor {
                             response: chainedResponse,
                             arguments: ChainedHandlerService.getArguments(
                                 this.mCommandRootName,
-                                this.definition.chainedHandlers,
+                                definition.chainedHandlers,
                                 chainedHandlerIndex,
                                 chainedResponses,
                                 preparedArgs,
                                 this.log
                             ),
                             positionals: preparedArgs._,
-                            definition: this.definition,
+                            definition: backend ? definition : this.definition,
+                            ...backend && { backend },
                             fullDefinition: this.fullDefinition,
                             stdin: this.getStdinStream(),
                             isChained: true
@@ -733,7 +745,7 @@ export class CommandProcessor {
                     }
                 }
             }
-            this.log.info(`Chained handlers for command "${this.definition.name}" succeeded.`);
+            this.log.info(`Chained handlers for command "${definition.name}" succeeded.`);
             response.succeeded();
             response.endProgressBar();
 
@@ -796,7 +808,7 @@ export class CommandProcessor {
         const combinedProfiles = [ ...showInputsOnly.requiredProfiles ?? [], ...showInputsOnly.optionalProfiles ?? [] ];
         combinedProfiles.forEach((profile) => {
             const name = ConfigUtils.getActiveProfileName(profile, commandParameters.arguments); // get profile name
-            const props = this.mConfig.api.secure.securePropsForProfile(name); // get secure props
+            const props = this.mConfig?.api.secure.securePropsForProfile(name) ?? []; // get secure props
             for (const propName of props) {
                 configSecureProps.push(...Object.values(CliUtils.getOptionFormat(propName))); // add multiple cases to list
             }
@@ -895,28 +907,61 @@ export class CommandProcessor {
         response.console.error(finalHelp);
     }
 
+    private logInvocation(params: IInvokeCommandParms, definition: ICommandDefinition): void {
+        const commandLine = Censor.censorCommandLine(ImperativeConfig.instance.commandLine || this.commandLine, params.arguments);
+        this.log.info(`Invoking command "${definition.name}"...`);
+        this.log.info(`Command issued:\n\n${TextUtils.prettyJson(this.rootCommand + " " + commandLine)}`);
+        this.log.trace(`Invoke parameters:\n${this.censoredInspect(params, { depth: null })}`);
+        this.log.trace(`Command definition:\n${inspect(definition, { depth: null })}`);
+
+        this.log.info(`Preparing (loading profiles, reading stdin, etc.) execution of "${definition.name}" command...`);
+    }
+
     /**
      * Prepare for command execution. Actions such as reading stdin, auto-loading profiles, etc. will occur here before
      * the command handler is invoked.
      * @param {CommandResponse} response: The response object for command messaging.
      * @param {yargs.Arguments} commandArguments: The arguments specified on the command line.
+     * @param invocation Command state local to this invocation.
      * @return {Promise<ICommandArguments>}: Promise to fulfill when complete.
      */
-    private async prepare(response: CommandResponse, commandArguments: Arguments): Promise<ICommandArguments> {
+    private async prepare(response: CommandResponse, commandArguments: Arguments,
+        invocation: IInvocation = { definition: this.definition }): Promise<ICommandArguments> {
         // Construct the imperative arguments - replacement/wrapper for Yargs to insulate handlers against any
         // changes made to Yargs
         let args: ICommandArguments = CliUtils.buildBaseArgs(commandArguments);
-        this.log.trace(`Base set of arguments from Yargs parse:\n${this.censoredInspect(args)}`);
-        let allOpts = this.definition.options != null ? this.definition.options : [];
-        allOpts = this.definition.positionals != null ? allOpts.concat(this.definition.positionals) : allOpts;
-        this.log.trace(`Set of options and positionals defined on the command:\n${inspect(allOpts)}`);
-
-        // Extract options supplied via environment variables - we must do this before we load profiles to
-        // allow the user to specify the profile to load via environment variable. Then merge with already
-        // supplied args from Yargs
+        const { definition } = invocation;
+        const allOpts = (definition.options ?? []).concat(definition.positionals ?? []);
         const envArgs = CliUtils.extractEnvForOptions(this.envVariablePrefix, allOpts);
-        this.log.trace(`Arguments extracted from :\n${this.censoredInspect(args)}`);
-        args = CliUtils.mergeArguments(envArgs, args);
+        let config = this.mConfig;
+        if (definition.profile?.backend) {
+            if (config?.exists === false) config = undefined;
+            const loaded = ImperativeConfig.instance.loadedConfig;
+            // Plug-in types need not have a typed option in the command's help.
+            const selectors = ["profile", ...(loaded?.backends ?? []).map(entry => `${entry.profileType}-profile`)];
+            for (const option of selectors) {
+                if (allOpts.some(opt => opt.name === option)) continue;
+                const value = CliUtils.getEnvValForOption(this.envVariablePrefix, option);
+                if (value != null) envArgs[option] = value;
+            }
+            const resolved = BackendResolver.resolve(definition, args, envArgs, config, loaded?.backends);
+            invocation.definition = { ...definition, profile: resolved.profile };
+            invocation.backend = resolved.backend;
+            args = resolved.args;
+            Censor.setCensoredOptions({
+                profiles: loaded?.profiles,
+                config,
+                commandDefinition: invocation.definition,
+                commandArguments: args
+            });
+            Censor.setCommandArguments(args);
+            if (invocation.params) this.logInvocation(invocation.params, invocation.definition);
+        } else {
+            this.log.trace(`Base set of arguments from Yargs parse:\n${this.censoredInspect(args)}`);
+            this.log.trace(`Set of options and positionals defined on the command:\n${inspect(allOpts)}`);
+            this.log.trace(`Arguments extracted from :\n${this.censoredInspect(args)}`);
+            args = CliUtils.mergeArguments(envArgs, args);
+        }
         this.log.trace(`Arguments merged :\n${this.censoredInspect(args)}`);
 
         // Extract arguments from stdin
@@ -924,9 +969,9 @@ export class CommandProcessor {
         await SharedOptions.readStdinIfRequested(commandArguments, response, this.definition.type);
 
         // Build an object that contains all the options loaded from config
-        if (this.mConfig != null) {
+        if (config != null) {
             // Merge the arguments from the config into the CLI args
-            const profArgs = CliUtils.getOptValuesFromConfig(this.mConfig, this.definition.profile, args, allOpts);
+            const profArgs = CliUtils.getOptValuesFromConfig(config, invocation.definition.profile, args, allOpts);
             this.log.trace(`Arguments extracted from the config:\n${this.censoredInspect(profArgs)}`);
             args = CliUtils.mergeArguments(profArgs, args);
         }
@@ -934,6 +979,9 @@ export class CommandProcessor {
         // Set the default value for all options if defaultValue was specified on the command
         // definition and the option was not specified
         for (const option of allOpts) {
+            if (invocation.backend && option.defaultForBackend != null && option.defaultForBackend !== invocation.backend.profileType) {
+                continue;
+            }
             if (option.defaultValue != null && args[option.name] == null && !args[Constants.DISABLE_DEFAULTS_OPTION]) {
                 const defaultedArgs = CliUtils.setOptionValue(option.name,
                     "aliases" in option ? option.aliases : [],
@@ -986,13 +1034,14 @@ export class CommandProcessor {
      * passed to the handlers to allow them to perform console messages, response JSON construction, progress bars, etc.
      * @private
      * @param {IInvokeCommandParms} params
+     * @param definition Effective command definition.
      * @returns {CommandResponse}
      * @memberof CommandProcessor
      */
-    private constructResponseObject(params: IInvokeCommandParms): CommandResponse {
+    private constructResponseObject(params: IInvokeCommandParms, definition = this.definition): CommandResponse {
         this.log.trace(`Constructing response object for "${this.definition.name}" command...`);
         return new CommandResponse({
-            definition: this.definition,
+            definition,
             args: params.arguments,
             silent: params.silent == null ? false : params.silent,
             responseFormat: params.responseFormat,
