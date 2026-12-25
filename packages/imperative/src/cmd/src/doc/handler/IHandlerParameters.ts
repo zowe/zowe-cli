@@ -13,6 +13,7 @@ import * as stream from "stream";
 import { ICommandDefinition } from "../ICommandDefinition";
 import { IHandlerResponseApi } from "../../doc/response/api/handler/IHandlerResponseApi";
 import { ICommandArguments } from "../args/ICommandArguments";
+import { ISelectedBackend } from "./ISelectedBackend";
 
 /**
  * The handler parameters are passed to the instantiated command handler and populated by the command processor. The
@@ -77,4 +78,11 @@ export interface IHandlerParameters {
      *  You can use this to influence the behavior of your command (e.g. not printing certain messages from within a chained command)
      */
     isChained?: boolean;
+
+    /**
+     * The backend selected for this invocation. Only set for backend-aware commands.
+     * @type {ISelectedBackend}
+     * @memberof IHandlerParameters
+     */
+    backend?: ISelectedBackend;
 }

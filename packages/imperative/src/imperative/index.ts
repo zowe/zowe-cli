@@ -11,6 +11,7 @@
 
 export * from "./src/env/EnvironmentalVariableSettings";
 export * from "./src/doc/IApimlSvcAttrs";
+export * from "./src/doc/IBackendConfig";
 export * from "./src/doc/IDaemonContext";
 export * from "./src/doc/IImperativeEnvironmentalVariableSetting";
 export * from "./src/doc/IImperativeEnvironmentalVariableSettings";

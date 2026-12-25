@@ -85,6 +85,12 @@ export interface ICommandOptionDefinition {
      */
     defaultValue?: any;
     /**
+     * On backend-aware commands, apply "defaultValue" only when the backend of this profile type is selected.
+     * @type {string}
+     * @memberof ICommandOptionDefinition
+     */
+    defaultForBackend?: string;
+    /**
      * The group/category for this option.
      * Options with the same group on the same command are grouped together
      * under a heading with this text.

@@ -10,6 +10,7 @@
 */
 
 import { ICommandDefinition, ICommandProfileTypeConfiguration } from "../../../cmd";
+import { IBackendConfig } from "./IBackendConfig";
 import { IImperativeLogsConfig } from "./IImperativeLogsConfig";
 import { IImperativeOverrides } from "./IImperativeOverrides";
 import { IImperativeAuthGroupConfig } from "./IImperativeAuthGroupConfig";
@@ -160,6 +161,15 @@ export interface IImperativeConfig {
      * @memberof IImperativeConfig
      */
     profiles?: ICommandProfileTypeConfiguration[];
+
+    /**
+     * Backends that this CLI or plug-in provides for backend-aware commands.
+     * The first backend registered by the host CLI is the default. If your configuration object
+     * is being used for a plugin, these are added to the backends of the CLI into which it is installed.
+     * @type {IBackendConfig[]}
+     * @memberof IImperativeConfig
+     */
+    backends?: IBackendConfig[];
 
     /**
      * Use this property to configure a base profile for your CLI. A base profile can store shared values for fields
