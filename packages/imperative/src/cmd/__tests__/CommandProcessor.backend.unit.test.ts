@@ -18,7 +18,6 @@ import { CommandProcessor } from "../src/CommandProcessor";
 import { ICommandDefinition } from "../src/doc/ICommandDefinition";
 import TestCmdHandler from "./__model__/TestCmdHandler";
 
-jest.mock("../src/syntax/SyntaxValidator");
 jest.mock("../../utilities/src/ImperativeConfig");
 
 describe("CommandProcessor backend selection", () => {
@@ -46,12 +45,12 @@ describe("CommandProcessor backend selection", () => {
     const config = {
         properties, mProperties: properties, layers: [], exists: true,
         api: {
-            profiles: { get, exists: (name: string) => Object.hasOwn(properties.profiles, name) },
+            profiles: { get, defaultGet: (type: "first" | "second") => get(properties.defaults[type]), exists: (name: string) => Object.hasOwn(properties.profiles, name) },
             secure: { securePropsForProfile: (name: string) => name === "two" ? ["pin"] : [], findSecure: (): string[] => [] }
         }
     } as unknown as Config;
     const processor = (command: ICommandDefinition = definition) => new CommandProcessor({
-        definition: command, envVariablePrefix: "BACKEND_TEST", rootCommandName: "test",
+        definition: command, fullDefinition: command, envVariablePrefix: "BACKEND_TEST", rootCommandName: "test",
         commandLine: "", promptPhrase: "prompt", helpGenerator: { buildHelp: () => "" }, config
     });
     const params = (args = {}) => ({ silent: true, arguments: { _: [] as string[], $0: "test", valid: true, ...args } });
@@ -134,6 +133,43 @@ describe("CommandProcessor backend selection", () => {
         for (const [call] of processHandler.mock.calls) {
             expect(call.backend).toEqual({ profileType: "second", profileName: "two" });
             expect(call.definition.profile.optional).toEqual(["second"]);
+        }
+    });
+
+    it("passes real syntax validation in a command tree when a non-default backend is selected", async () => {
+        const fullDefinition = CommandPreparer.prepare({
+            name: "test", description: "Root", type: "group",
+            children: [{ name: "files", description: "Files", type: "group", children: [
+                { name: "show", description: "Show", type: "group", children: [{ ...definition, options: [] }] }
+            ] }]
+        });
+        const command = new CommandProcessor({
+            definition: fullDefinition.children[0].children[0].children[0], fullDefinition, envVariablePrefix: "BACKEND_TEST",
+            rootCommandName: "test", commandLine: "", promptPhrase: "prompt", helpGenerator: { buildHelp: () => "" }, config
+        });
+        const result = await command.invoke(params({ _: ["files", "show", "list"], profile: "two" }));
+        expect(result.error).toBeUndefined();
+        expect(result.success).toBe(true);
+        expect(processHandler.mock.calls[0][0].backend.profileType).toBe("second");
+    });
+
+    it("masks secure options of unselected types and logs the command when selection fails", async () => {
+        jest.spyOn(ImperativeConfig, "instance", "get").mockReturnValue({
+            config, envVariablePrefix: "BACKEND_TEST",
+            loadedConfig: {
+                profiles: [{ type: "first", schema: { type: "object", title: "", description: "", properties: {
+                    token: { type: "string", secure: true, optionDefinition: { name: "token", description: "", type: "string" } }
+                } } }],
+                backends: [{ profileType: "first" }, { profileType: "second" }]
+            }
+        } as unknown as ImperativeConfig);
+        for (const profile of ["two", "missing"]) {
+            const command = processor();
+            const log = jest.fn();
+            Object.defineProperty(command, "log", { get: () => ({ trace: log, info: log, debug: log, error: log }) });
+            await command.invoke(params({ profile, token: "typed-secret" }));
+            expect(JSON.stringify(log.mock.calls)).toContain("Command issued");
+            expect(JSON.stringify(log.mock.calls)).not.toContain("typed-secret");
         }
     });
 

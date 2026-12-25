@@ -13,6 +13,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { PluginManagementFacility } from "../../PluginManagementFacility";
 import { ConfigurationValidator } from "../../../ConfigurationValidator";
+import { UpdateImpConfig } from "../../../UpdateImpConfig";
 import { PMFConstants } from "../PMFConstants";
 import { readFileSync, writeFileSync } from "jsonfile";
 import { IPluginJson } from "../../doc/IPluginJson";
@@ -157,18 +158,23 @@ export function uninstall(packageName: string): void {
                     // update extenders.json with any removed types - function returns the list of types to remove
                     const typesToRemove = updateAndGetRemovedTypes(npmPackage);
 
-                    const plugin = PluginManagementFacility.instance.allPluginCfgProps.find(item => item.pluginName === npmPackage);
-                    const backends = plugin?.impConfig.backends;
-                    const removed = Array.isArray(backends) ? backends.filter(ConfigurationValidator.isValidBackend) : [];
+                    // Forget the plug-in, since one command or daemon process can uninstall several
+                    const plugins = PluginManagementFacility.instance.allPluginCfgProps;
+                    const pluginIndex = plugins.findIndex(item => item.pluginName === npmPackage);
+                    const removed = pluginIndex < 0 ? [] :
+                        ConfigurationValidator.getValidBackends(plugins.splice(pluginIndex, 1)[0].impConfig);
+                    UpdateImpConfig.removeBackends(removed);
+
                     if (loadedSchema != null && (typesToRemove.length || removed.length)) {
-                        // Registered entries retain their identity. Keep the host's entry if the plug-in declared a duplicate.
-                        const remaining = (ImperativeConfig.instance.loadedConfig?.backends ?? []).filter(backend => !removed.includes(backend));
-                        const removedTypes = new Set(removed.map(backend => backend.profileType));
+                        // Keep types that the host or another plug-in also provides
+                        const remainingTypes = [
+                            ...ImperativeConfig.instance.loadedConfig?.backends ?? [],
+                            ...plugins.flatMap(item => ConfigurationValidator.getValidBackends(item.impConfig))
+                        ].map(backend => backend.profileType);
+                        const removedTypes = removed.map(backend => backend.profileType).filter(type => !remainingTypes.includes(type));
                         loadedSchema = loadedSchema.filter((typeCfg) => !typesToRemove.includes(typeCfg.type));
-                        const schema = ConfigSchema.buildSchema(loadedSchema, [
-                            ...backendTypes.filter(type => !removedTypes.has(type)),
-                            ...remaining.map(backend => backend.profileType)
-                        ]);
+                        const schema = ConfigSchema.buildSchema(loadedSchema,
+                            [...backendTypes, ...remainingTypes].filter(type => !removedTypes.includes(type)));
                         ConfigSchema.updateSchema({ layer: "global", schema });
                     }
                 }

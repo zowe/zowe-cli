@@ -62,6 +62,18 @@ describe("BackendLoader", () => {
         expect(dispose).toHaveBeenCalledTimes(1);
     });
 
+    it("returns groups that can be awaited and printed", async () => {
+        const backend = await BackendLoader.load(parameters());
+        const group = await (async () => backend.mvs)();
+        expect(JSON.stringify(group)).toBe("{}");
+        expect(() => group.dataSet("*")).toThrow('operation "mvs.dataSet"');
+    });
+
+    it("reports when no backend is registered", async () => {
+        ImperativeConfig.instance.loadedConfig = {};
+        await expect(BackendLoader.load(parameters())).rejects.toThrow(/No backend is available.*\nAvailable backends: none/);
+    });
+
     it("passes the profile name and binds even detached methods to their group", async () => {
         const params = parameters(["mvs.dataSet"]);
         params.backend = { profileType: "ssh", profileName: "remote" };

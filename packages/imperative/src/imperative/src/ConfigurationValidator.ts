@@ -32,6 +32,15 @@ export class ConfigurationValidator {
     }
 
     /**
+     * List the backends that a plug-in provides. One invalid entry causes the whole plug-in to be rejected.
+     * @param config Configuration of the plug-in
+     */
+    public static getValidBackends(config?: IImperativeConfig): IBackendConfig[] {
+        const backends = config?.backends;
+        return Array.isArray(backends) && backends.every(ConfigurationValidator.isValidBackend) ? backends : [];
+    }
+
+    /**
      * Validate a configuration object that has already been completely loaded from
      * the consumer of Imperative.
      * @throws errors if the configuration is not valid

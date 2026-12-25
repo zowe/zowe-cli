@@ -60,8 +60,7 @@ To run it through another backend, specify a profile of that type with --profile
 ```
 
 ```
-The configuration sets "defaultBackend" to "ssh", but no installed plug-in provides that backend.
-Available backends: zosmf
+Backend "ssh" is unavailable. Available backend types: zosmf. Install a plug-in that provides the backend, or change "defaultBackend" in your Zowe client configuration.
 ```
 
 ## Selecting the backend and profile
@@ -87,7 +86,7 @@ The backend and profile are chosen by the first rule that applies:
 1. `--profile` on the command line.
 2. `--zosmf-profile` on the command line. Specifying both this and `--profile` is a syntax error.
 3. The `ZOWE_OPT_PROFILE` environment variable.
-4. The `ZOWE_OPT_ZOSMF_PROFILE` environment variable.
+4. The `ZOWE_OPT_ZOSMF_PROFILE` environment variable, or its equivalent for another backend. If several are set, the one for `defaultBackend` is used. If none of them matches `defaultBackend`, the command fails.
 5. The default profile for the type named by `defaultBackend`.
 6. If there is no such profile, `defaultBackend` is used with connection details from command-line options and prompts.
 
@@ -162,6 +161,10 @@ Errors are identified by `errorCode`, not by class. A plug-in may load its own c
 
 6. **Do not write to the console.** Return data and let the command format it.
 
+7. **Read configuration through the `Config` API,** available as `ImperativeConfig.instance.config`. Zowe CLI and its plug-ins should not create `ProfileInfo` instances. Static `ProfileInfo` methods are acceptable.
+
+A backend that fails while releasing its resources does not fail a command that has already succeeded. The problem is written to the log.
+
 These rules will be backed by a conformance test suite that any backend can run. The need for it is shown under [The zo plug-in](#the-zo-plug-in).
 
 ## Changes to Zowe CLI
@@ -182,12 +185,14 @@ The module is loaded only when its backend is selected, so installing a plug-in 
 
 Plug-in validation must change. It currently rejects a plug-in that has no commands and no overrides, so a plug-in that supplies only a backend would not load. If two plug-ins register the same type, the second is reported as a plug-in error. `zosmf` cannot be replaced.
 
+Installing or uninstalling a plug-in updates the list of backends in the global schema. If a plug-in is upgraded from a version that had no backend, run `zowe config update-schemas` to refresh the list.
+
 ### Command definitions and handlers
 
-A backend-aware command lists the operations it needs in place of a fixed profile type:
+A backend-aware command lists the operations it needs. Types in `optional` keep their own option, such as `--zosmf-profile`:
 
 ```typescript
-profile: { backend: { operations: ["mvs.dataSet"] } }
+profile: { optional: ["zosmf"], backend: { operations: ["mvs.dataSet"] } }
 ```
 
 Its handler extends a new base class, which creates the backend and disposes of it afterward:

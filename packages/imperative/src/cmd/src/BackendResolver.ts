@@ -55,17 +55,25 @@ export class BackendResolver {
         }
 
         const available = types.join(", ") || "none";
-        const named = (name: string) => this.resolveName(name, properties?.profiles, defaultType, types);
+        const profiles = properties?.profiles;
+        const named = (name: string) => this.resolveName(name, profiles, defaultType, types);
         let backend = cli.profile != null ? named(cli.profile) : explicit[0];
-        if (!backend) backend = env.profile != null ? named(env.profile) : typed(env)[0];
-        if (!backend) {
+        // An empty environment variable is treated as unset
+        if (!backend) backend = env.profile ? named(env.profile) : this.selectFromEnv(typed(env), defaultType);
+        const isDefault = !backend;
+        if (isDefault) {
             if (!types.includes(defaultType)) {
                 throw new ImperativeError({
                     errorCode: "BACKEND_NOT_AVAILABLE",
-                    msg: `Backend "${defaultType}" is unavailable. Available backend types: ${available}.`
+                    msg: (defaultType == null ? "No backend is available." : `Backend "${defaultType}" is unavailable.`) +
+                        ` Available backend types: ${available}. ` +
+                        `Install a plug-in that provides the backend, or change "defaultBackend" in your Zowe client configuration.`
                 });
             }
-            backend = { profileType: defaultType, profileName: properties?.defaults?.[defaultType] };
+            const name = properties?.defaults?.[defaultType];
+            backend = { profileType: defaultType, ...this.findProfile(name, profiles) && { profileName: name } };
+        } else {
+            backend = { ...backend, profileName: this.addTypePrefix(backend, profiles) };
         }
 
         const profile = { ...definition.profile };
@@ -77,17 +85,50 @@ export class BackendResolver {
         else profile.optional = [backend.profileType, ...profile.optional ?? []];
 
         const args = { ...env, ...cli };
-        if (explicit.length) delete args.profile;
+        if (explicit.length || !args.profile) delete args.profile;
         for (const { profileType, option, camel, keys } of selectors) {
             for (const key of keys) {
                 if (profileType !== backend.profileType || args[key] !== backend.profileName) delete args[key];
             }
-            if (profileType === backend.profileType && backend.profileName != null) {
+            // As on other commands, a profile from the config defaults is not presented as an argument
+            if (profileType === backend.profileType && !isDefault) {
                 args[option] = backend.profileName;
                 args[camel] = backend.profileName;
             }
         }
         return { backend, profile, args };
+    }
+
+    /** Choose between typed environment variables, which can be set for several backends at once. */
+    private static selectFromEnv(candidates: ISelectedBackend[], defaultType: string): ISelectedBackend {
+        const preferred = candidates.find(item => item.profileType === defaultType);
+        if (!preferred && candidates.length > 1) {
+            throw new ImperativeError({
+                errorCode: "BACKEND_PROFILE_INVALID",
+                msg: "Environment variables select profiles for several backends: " +
+                    `${candidates.map(item => item.profileType).join(", ")}. Use --profile to select one.`
+            });
+        }
+        return preferred ?? candidates[0];
+    }
+
+    /** Find a profile by its dotted name, ignoring inherited object properties. */
+    private static findProfile(name: string, profiles: Record<string, IConfigProfile>): IConfigProfile {
+        if (typeof name !== "string" || !name) return undefined;
+        let profile: IConfigProfile;
+        for (const segment of name.split(".")) {
+            if (!profiles || !Object.prototype.hasOwnProperty.call(profiles, segment)) return undefined;
+            profile = profiles[segment];
+            profiles = profile.profiles;
+        }
+        return profile;
+    }
+
+    /** Typed options accept a name without its "<type>_" prefix. Return the name of the profile that will be loaded. */
+    private static addTypePrefix({ profileType, profileName }: ISelectedBackend, profiles: Record<string, IConfigProfile>): string {
+        const prefix = profileType + "_";
+        return !this.findProfile(profileName, profiles) && !String(profileName).startsWith(prefix) &&
+            this.findProfile(prefix + profileName, profiles) ? prefix + profileName : profileName;
     }
 
     /** Look up metadata in the config tree. The profiles API returns flattened property values. */
@@ -97,15 +138,9 @@ export class BackendResolver {
             errorCode: "BACKEND_PROFILE_INVALID",
             msg: `Profile "${name}" ${reason}. Available backend types: ${types.join(", ") || "none"}.`
         });
-        let profile: IConfigProfile;
         if (typeof name !== "string" || !name) throw invalid("is invalid");
-        for (const segment of name.split(".")) {
-            if (!profiles || !Object.prototype.hasOwnProperty.call(profiles, segment)) {
-                throw invalid("does not exist");
-            }
-            profile = profiles[segment];
-            profiles = profile.profiles;
-        }
+        const profile = this.findProfile(name, profiles);
+        if (!profile) throw invalid("does not exist");
         if (profile.type != null) {
             if (!types.includes(profile.type)) throw invalid(`has unsupported type "${profile.type}"`);
             return { profileType: profile.type, profileName: name };

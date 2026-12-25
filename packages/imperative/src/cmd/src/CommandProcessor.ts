@@ -337,15 +337,13 @@ export class CommandProcessor {
      * already provides - ideally, we would like to maintain control over all errors and messages for consistency).
      * @param {ICommandArguments} commandArguments: The input command arguments from the command line.
      * @param {CommandResponse} responseObject: Response object to print.
-     * @param definition Effective definition for this invocation.
      * @return {Promise<ICommandValidatorResponse>}: Promise to be fulfilled when validation is complete.
      */
-    public async validate(commandArguments: ICommandArguments, responseObject: CommandResponse,
-        definition = this.mDefinition): Promise<ICommandValidatorResponse> {
+    public async validate(commandArguments: ICommandArguments, responseObject: CommandResponse): Promise<ICommandValidatorResponse> {
         ImperativeExpect.toNotBeNullOrUndefined(commandArguments, `${CommandProcessor.ERROR_TAG} validate(): No command arguments supplied.`);
         ImperativeExpect.toNotBeNullOrUndefined(responseObject, `${CommandProcessor.ERROR_TAG} validate(): No response object supplied.`);
         this.log.info(`Performing syntax validation for command "${this.definition.name}"...`);
-        return new SyntaxValidator(definition, this.mFullDefinition).validate(responseObject, commandArguments);
+        return new SyntaxValidator(this.mDefinition, this.mFullDefinition).validate(responseObject, commandArguments);
     }
 
     /**
@@ -601,7 +599,7 @@ export class CommandProcessor {
         // Validate that the syntax is correct for the command
         let validator: ICommandValidatorResponse;
         try {
-            validator = await this.validate(preparedArgs, response, definition);
+            validator = await this.validate(preparedArgs, response);
         } catch (e) {
             const errMsg: string = `Unexpected syntax validation error`;
             const errReason: string = errMsg + ": " + e.message;
@@ -726,7 +724,7 @@ export class CommandProcessor {
                                 this.log
                             ),
                             positionals: preparedArgs._,
-                            definition: backend ? definition : this.definition,
+                            definition: backend ? JSON.parse(JSON.stringify(definition)) : this.definition,
                             ...backend && { backend },
                             fullDefinition: this.fullDefinition,
                             stdin: this.getStdinStream(),
@@ -933,9 +931,8 @@ export class CommandProcessor {
         const { definition } = invocation;
         const allOpts = (definition.options ?? []).concat(definition.positionals ?? []);
         const envArgs = CliUtils.extractEnvForOptions(this.envVariablePrefix, allOpts);
-        let config = this.mConfig;
+        const config = this.mConfig;
         if (definition.profile?.backend) {
-            if (config?.exists === false) config = undefined;
             const loaded = ImperativeConfig.instance.loadedConfig;
             // Plug-in types need not have a typed option in the command's help.
             const selectors = ["profile", ...(loaded?.backends ?? []).map(entry => `${entry.profileType}-profile`)];
@@ -944,7 +941,16 @@ export class CommandProcessor {
                 const value = CliUtils.getEnvValForOption(this.envVariablePrefix, option);
                 if (value != null) envArgs[option] = value;
             }
-            const resolved = BackendResolver.resolve(definition, args, envArgs, config, loaded?.backends);
+            let resolved: ReturnType<typeof BackendResolver.resolve>;
+            try {
+                resolved = BackendResolver.resolve(definition, args, envArgs, config, loaded?.backends);
+            } catch (err) {
+                // The profile is unknown, so mask every secure property when logging the failed command
+                Censor.setCensoredOptions({ profiles: loaded?.profiles, config });
+                Censor.setCommandArguments(args);
+                if (invocation.params) this.logInvocation(invocation.params, definition);
+                throw err;
+            }
             invocation.definition = { ...definition, profile: resolved.profile };
             invocation.backend = resolved.backend;
             args = resolved.args;
@@ -952,7 +958,8 @@ export class CommandProcessor {
                 profiles: loaded?.profiles,
                 config,
                 commandDefinition: invocation.definition,
-                commandArguments: args
+                commandArguments: args,
+                additionalProfileTypes: [...definition.profile.required ?? [], ...definition.profile.optional ?? []]
             });
             Censor.setCommandArguments(args);
             if (invocation.params) this.logInvocation(invocation.params, invocation.definition);

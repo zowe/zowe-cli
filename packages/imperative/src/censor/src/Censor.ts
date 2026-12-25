@@ -274,6 +274,7 @@ export class Censor {
                 // we should only use those profiles to determine what should be censored. If we do not, we should
                 // add everything
                 if (censorOpts.commandDefinition == null ||
+                    censorOpts.additionalProfileTypes?.includes(profileType.type) ||
                     censorOpts.commandDefinition.profile?.optional?.includes(profileType.type) ||
                     censorOpts.commandDefinition.profile?.required?.includes(profileType.type)) {
                     this.handleSchema(profileType);

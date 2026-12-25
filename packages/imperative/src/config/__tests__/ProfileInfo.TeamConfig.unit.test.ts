@@ -1851,6 +1851,15 @@ describe("TeamConfig ProfileInfo tests", () => {
                     }
                 });
 
+                it("keeps the backends listed in the existing schema", () => {
+                    const schemaPath = path.join(projectDir, "zowe.schema.json");
+                    const defaultBackend = { type: "string", enum: ["zosmf", "ssh"] };
+                    fs.writeFileSync(schemaPath, JSON.stringify({ properties: { defaultBackend } }));
+
+                    expect(updateSchema("./zowe.schema.json")).toBe(true);
+                    expect(JSON.parse(fs.readFileSync(schemaPath, "utf8")).properties.defaultBackend).toEqual(defaultBackend);
+                });
+
                 it("writes the new profile type to a regular schema", () => {
                     const schemaPath = path.join(projectDir, "zowe.schema.json");
                     fs.writeFileSync(schemaPath, "{}");

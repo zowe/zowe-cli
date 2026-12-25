@@ -78,6 +78,21 @@ describe("BackendBaseHandler", () => {
         expect(dispose).toHaveBeenCalledTimes(1);
     });
 
+    it("keeps the error code of a backend error that is not an ImperativeError", async () => {
+        const error = Object.assign(new Error("changed"), { errorCode: "412" });
+        dataSet.mockRejectedValue(error);
+        const failure = await handler.process(params).catch(err => err);
+        expect(failure).toBeInstanceOf(ImperativeError);
+        expect(failure).toMatchObject({ message: "changed", errorCode: "412", causeErrors: error });
+    });
+
+    it("succeeds if only cleanup fails", async () => {
+        dataSet.mockResolvedValue({ success: true, apiResponse: { items: [] }, commandResponse: "done" });
+        dispose.mockRejectedValue(new Error("cleanup"));
+        await expect(handler.process(params)).resolves.toBeUndefined();
+        expect(dispose).toHaveBeenCalledTimes(1);
+    });
+
     it("sets the JSON result before reporting an unsuccessful response", async () => {
         const result = { success: false, apiResponse: { items: [] as { dsname: string }[] }, commandResponse: "failed", errorMessage: "reason" };
         dataSet.mockResolvedValue(result);

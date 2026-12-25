@@ -29,6 +29,10 @@ function resolveGroup<T extends object>(type: string, name: string, group?: Part
             if (typeof method === "function") {
                 return method.bind(group);
             }
+            // JavaScript itself looks these up, for example when a group is awaited or printed
+            if (typeof key === "symbol" || key === "then" || key === "toJSON") {
+                return undefined;
+            }
             return () => { throw missing(type, `${name}.${String(key)}`); };
         }
     });
@@ -44,8 +48,8 @@ export class BackendLoader {
         if (!entry) {
             throw new ImperativeError({
                 errorCode: BACKEND_NOT_AVAILABLE,
-                msg: `The configuration sets "defaultBackend" to "${type}", but no installed plug-in provides that backend.\n` +
-                    `Available backends: ${entries.map(candidate => candidate.profileType).join(", ")}`
+                msg: (type == null ? "No backend is available.\n" : `No installed plug-in provides the "${type}" backend.\n`) +
+                    `Available backends: ${entries.map(candidate => candidate.profileType).join(", ") || "none"}`
             });
         }
 

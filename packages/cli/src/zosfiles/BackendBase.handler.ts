@@ -10,7 +10,7 @@
 */
 
 import { BackendLoader, IResolvedBackend } from "@zowe/backend-for-zowe-sdk";
-import { ICommandHandler, IHandlerParameters } from "@zowe/imperative";
+import { ICommandHandler, IHandlerParameters, Logger } from "@zowe/imperative";
 import { IZosFilesResponse } from "@zowe/zos-files-for-zowe-sdk";
 import { processFilesCommand } from "./ZosFilesBase.handler";
 
@@ -32,7 +32,12 @@ export abstract class BackendBaseHandler implements ICommandHandler {
             }
             throw error;
         }
-        await backend?.dispose();
+        try {
+            await backend?.dispose();
+        } catch (error) {
+            // The command already succeeded and printed its output, so a cleanup problem must not fail it.
+            Logger.getAppLogger().warn(`Failed to release the backend: ${error.message}`);
+        }
     }
 
     /** Execute the command after the loader checks all required operations. */

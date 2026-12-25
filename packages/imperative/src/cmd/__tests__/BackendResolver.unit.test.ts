@@ -92,12 +92,43 @@ describe("BackendResolver", () => {
 
     it("uses the configured default backend and its own default profile", () => {
         expect(resolve().backend).toEqual({ profileType: "remote-shell", profileName: "host.shell" });
-        expect(resolve().args.remoteShellProfile).toBe("host.shell");
+        // Same as other commands: a default profile is loaded, but it is not presented as an argument
+        expect(resolve().args).toEqual({ _: [], $0: "test" });
     });
 
     it("uses the configured backend without falling back to another type's default profile", () => {
         const cfg = { ...config, properties: { ...properties, defaults: { first: "local" } } } as unknown as Config;
         expect(resolve({}, {}, cfg).backend).toEqual({ profileType: "remote-shell" });
+    });
+
+    it("resolves type-prefixed names for typed options but not for config defaults", () => {
+        const cfg = { properties: {
+            defaultBackend: "first", defaults: { first: "old" }, profiles: { first_old: { type: "first" } }
+        } } as unknown as Config;
+        const typed = resolve({ "first-profile": "old" }, {}, cfg);
+        expect(typed.backend).toEqual({ profileType: "first", profileName: "first_old" });
+        expect(typed.args).toMatchObject({ "first-profile": "first_old", firstProfile: "first_old" });
+        expect(resolve({}, {}, cfg).backend).toEqual({ profileType: "first" });
+        expect(resolve({}, {}, cfg).args).toEqual({ _: [], $0: "test" });
+    });
+
+    it("prefers the default backend when the environment names profiles for several", () => {
+        const env = { "first-profile": "local", "remote-shell-profile": "host.shell" };
+        expect(resolve({}, env).backend).toEqual({ profileType: "remote-shell", profileName: "host.shell" });
+        const cfg = { properties: { ...properties, defaultBackend: "unknown" } } as unknown as Config;
+        expect(() => resolve({}, env, cfg)).toThrow(expect.objectContaining({
+            errorCode: "BACKEND_PROFILE_INVALID", message: expect.stringMatching(/first, remote-shell/)
+        }));
+    });
+
+    it("treats an empty generic environment selector as unset", () => {
+        expect(resolve({}, { profile: "" })).toMatchObject({ backend: { profileName: "host.shell" }, args: { _: [] } });
+        expect(resolve({}, { profile: "" }).args.profile).toBeUndefined();
+        expect(() => resolve({ profile: "" })).toThrow(expect.objectContaining({ errorCode: "BACKEND_PROFILE_INVALID" }));
+    });
+
+    it("reports when no backend is registered", () => {
+        expect(() => BackendResolver.resolve(definition, { _: [], $0: "" }, {}, null)).toThrow(/^No backend is available/);
     });
 
     it.each([null, { exists: false } as Config])("uses the first registration without config %j", cfg => {
@@ -109,7 +140,7 @@ describe("BackendResolver", () => {
         expect(resolve({ profile: "host" }).backend).toEqual({ profileType: "remote-shell", profileName: "host.shell" });
         const cfg = { properties: { ...properties, defaultBackend: undefined } } as unknown as Config;
         expect(resolve({ profile: "host" }, {}, cfg).args.firstProfile).toBe("host.api");
-        expect(resolve({}, {}, cfg).args.firstProfile).toBe("local");
+        expect(resolve({}, {}, cfg).backend.profileName).toBe("local");
     });
 
     it.each([

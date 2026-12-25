@@ -186,7 +186,7 @@ export async function install(
             // This might be needed outside of PLUGIN_USING_CONFIG scenarios, but we haven't had issues with other APIs before
             const globalLayer = PMFConstants.instance.PLUGIN_CONFIG.layers.find((layer) => layer.global && layer.exists);
             const profiles = Array.isArray(pluginImpConfig.profiles) ? pluginImpConfig.profiles : undefined;
-            const backends = Array.isArray(pluginImpConfig.backends) ? pluginImpConfig.backends.filter(ConfigurationValidator.isValidBackend) : [];
+            const backends = ConfigurationValidator.getValidBackends(pluginImpConfig);
             if (globalLayer && (profiles || backends.length)) {
                 if (profiles) {
                     UpdateImpConfig.addProfiles(profiles);

@@ -2,6 +2,10 @@
 
 All notable changes to the Zowe z/OSMF SDK package will be documented in this file.
 
+## Recent Changes
+
+- Enhancement: Added `ZosmfSession.ZOSMF_BACKEND_CONNECTION_OPTIONS`, connection options whose default values apply only to the z/OSMF backend.
+
 ## `8.41.0`
 
 - BugFix: Improved password redaction in z/OSMF error messages. [#2973](https://github.com/zowe/zowe-cli/pull/2973)

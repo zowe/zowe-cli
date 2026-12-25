@@ -92,11 +92,13 @@ export async function processFilesCommand(
         if (commandParameters.arguments.ignoreNotFound && error.errorCode == '404') {
             commandParameters.response.data.setObj({ success: true });
         } else {
-            if (error instanceof ImperativeError || commandParameters.backend && error.errorCode != null) {
+            if (error instanceof ImperativeError) {
                 throw error;
             }
             throw new ImperativeError({
                 msg: error.message,
+                // Backends report conditions such as a changed etag through the error code
+                ...commandParameters.backend && error.errorCode != null && { errorCode: error.errorCode },
                 causeErrors: error
             });
         }
