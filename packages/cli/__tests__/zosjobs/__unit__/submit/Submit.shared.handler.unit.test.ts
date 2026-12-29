@@ -359,6 +359,46 @@ describe("submit shared handler", () => {
             expect(dataSetSpecified).toBe(theDataSet);
         });
 
+        it("should print spool file details and content as plain text", async () => {
+            const handlerReq = require("../../../../src/zosjobs/submit/Submit.shared.handler");
+            const handler = new handlerReq.default();
+            const spoolFiles = [{
+                ddName: "JES\u001b[2JMSGLG",
+                id: 2,
+                stepName: "JES2\u0007",
+                procName: "PROC\u009b1A1",
+                data: "LINE\u001b]0;title\u0007 ONE\r\n\tLINE\u0000 TWO\u001b[1A\u001b[2K\n"
+            }, {
+                ddName: "SYSPRINT",
+                id: 3,
+                stepName: "STEP\u001b[H1",
+                data: "OUTPUT\u001b[31m TEXT\u001b[39m"
+            }];
+            SubmitJobs.submitJobCommon = jest.fn(async (_session, _parms): Promise<any> => {
+                return { jobname: "MYJOB", jobid: "JOB123", status: "INPUT", retcode: "UNKNOWN" };
+            });
+            SubmitJobs.checkSubmitOptions = jest.fn(async (_session, _parms): Promise<any> => {
+                return spoolFiles;
+            });
+
+            const params = DEFAULT_PARAMETERS;
+            params.arguments.dataset = "DATA.SET";
+            params.arguments.viewAllSpoolContent = true;
+            params.response.console.log = jest.fn();
+            params.response.data.setObj = jest.fn();
+            params.response.data.setMessage = jest.fn();
+            await handler.process(params);
+
+            expect(params.response.console.log).toHaveBeenCalledTimes(4);
+            expect(params.response.console.log).toHaveBeenNthCalledWith(1, "Spool file: %s (ID #%d, Step: %s, ProcStep: %s)",
+                "JESMSGLG", 2, "JES2", "PROC1");
+            expect(params.response.console.log).toHaveBeenNthCalledWith(2, "LINE ONE\r\n\tLINE TWO\n");
+            expect(params.response.console.log).toHaveBeenNthCalledWith(3, "Spool file: %s (ID #%d, Step: %s)", "SYSPRINT", 3, "STEP1");
+            expect(params.response.console.log).toHaveBeenNthCalledWith(4, "OUTPUT TEXT");
+            // The JSON response keeps the content as received
+            expect(params.response.data.setObj).toHaveBeenCalledWith(spoolFiles);
+        });
+
         it("should submit JCL contained within a uss-file if requested", async () => {
             // Require the handler and create a new instance
             const handlerReq = require("../../../../src/zosjobs/submit/Submit.shared.handler");

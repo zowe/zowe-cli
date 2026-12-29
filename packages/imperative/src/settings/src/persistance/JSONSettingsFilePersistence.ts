@@ -14,6 +14,8 @@ import { readFileSync, writeFileSync } from "jsonfile";
 import { ISettingsFilePersistence } from "./ISettingsFilePersistence";
 
 export class JSONSettingsFilePersistence implements ISettingsFilePersistence {
+    private static readonly PRIVATE_MODE = 0o600;
+
     private readonly path: string;
 
     constructor(private readonly settingsFile: string) {
@@ -25,8 +27,10 @@ export class JSONSettingsFilePersistence implements ISettingsFilePersistence {
     }
 
     public write(settings: ISettingsFile): void {
+        // The mode applies only when the write creates the file.
         writeFileSync(this.path, settings, {
-            spaces: 2
+            spaces: 2,
+            mode: JSONSettingsFilePersistence.PRIVATE_MODE
         });
     }
 }

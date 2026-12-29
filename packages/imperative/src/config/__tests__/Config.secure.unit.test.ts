@@ -15,6 +15,7 @@ import * as lodash from "lodash";
 import { CredentialManagerFactory } from "../../security";
 import { ImperativeError } from "../../error/src/ImperativeError";
 import { Config } from "../src/Config";
+import { TrustedConfigManager } from "../src/TrustedConfigManager";
 import { IConfig } from "../src/doc/IConfig";
 import { IConfigSecure } from "../src/doc/IConfigSecure";
 import { IConfigVault } from "../src/doc/IConfigVault";
@@ -50,6 +51,9 @@ describe("Config secure tests", () => {
     });
 
     beforeEach(() => {
+        jest.spyOn(TrustedConfigManager, "list").mockReturnValue([
+            path.dirname(projectConfigPath), path.join(__dirname, "__resources__", "ProfInfoApp_simple", "project")
+        ]);
         mockSecureLoad = jest.fn();
         mockSecureSave = jest.fn();
         mockVault = {

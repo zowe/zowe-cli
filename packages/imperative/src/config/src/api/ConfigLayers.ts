@@ -16,6 +16,7 @@ import * as lodash from "lodash";
 import { ImperativeError } from "../../../error";
 import { ConfigConstants } from "../ConfigConstants";
 import { IConfigLayer } from "../doc/IConfigLayer";
+import { ConfigEnvironmentVariables } from "../ConfigEnvironmentVariables";
 import { ConfigApi } from "./ConfigApi";
 import { IConfig } from "../doc/IConfig";
 import { Logger } from "../../../logger";
@@ -35,7 +36,7 @@ export class ConfigLayers extends ConfigApi {
     public read(opts?: { user: boolean; global: boolean; ignoreErrors?: boolean}) {
         // Attempt to populate the layer
         const layer = opts ? this.mConfig.findLayer(opts.user, opts.global) : this.mConfig.layerActive();
-        if (fs.existsSync(layer.path)) {
+        if (fs.existsSync(layer.path) && this.mConfig.isLayerTrusted(layer)) {
             let fileContents: any;
             try {
                 fileContents = fs.readFileSync(layer.path);
@@ -85,8 +86,24 @@ export class ConfigLayers extends ConfigApi {
 
         // If fields are marked as secure
         const layer = opts ? this.mConfig.findLayer(opts.user, opts.global) : this.mConfig.layerActive();
+
+        // Never overwrite an existing project config file (or a symlink at that path) in an untrusted directory.
+        // Creating a new file is still allowed so that a config can be initialized in a new directory.
+        if (fs.lstatSync(layer.path, { throwIfNoEntry: false }) != null && !this.mConfig.isLayerTrusted(layer)) {
+            throw new ImperativeError({
+                msg: `Refusing to write "${layer.path}" because its directory is not trusted.`,
+                suppressDump: true
+            });
+        }
+
         // Typecasting because of this issue: https://github.com/kaelzhang/node-comment-json/issues/42
         const layerCloned = JSONC.parse(JSONC.stringify(layer, null, ConfigConstants.INDENT)) as any;
+        // Write environment variable references to disk without changing the resolved values in memory
+        if (layerCloned.properties.profiles != null) {
+            ConfigEnvironmentVariables.restoreEnvironmentVariablesInConfigLayer(
+                layerCloned.properties.profiles, this.mConfig, layer, "profiles"
+            );
+        }
         this.mConfig.api.secure.cacheAndPrune(layerCloned);
 
         // Write the layer

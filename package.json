@@ -76,6 +76,23 @@
     "typedoc": "^0.26.3",
     "typescript": "^5.5.3"
   },
+  "overrides": {
+    "@npmcli/package-json": {
+      "glob": "^14.0.8"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.11"
+    },
+    "@vercel/nft": {
+      "glob": "^14.0.8"
+    },
+    "cacache": {
+      "glob": "^14.0.8"
+    },
+    "jest-junit": {
+      "uuid": "^11.1.1"
+    }
+  },
   "engines": {
     "node": ">=22.11.0",
     "npm": "^10.0.0"

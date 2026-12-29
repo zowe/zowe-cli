@@ -61,7 +61,6 @@ import { Config } from "../../config/src/Config";
 import { CompleteAutoInitCommandBuilder } from "./config/cmd/auto-init/builders/CompleteAutoInitCommandBuilder";
 import { ICommandProfileAutoInitConfig } from "../../cmd/src/doc/profiles/definition/ICommandProfileAutoInitConfig";
 import { EnvFileUtils } from "../../utilities/src/EnvFileUtils";
-import { Censor } from "../../censor/src/Censor";
 
 export class Imperative {
 
@@ -331,17 +330,12 @@ export class Imperative {
                     debugFilePath = join(os.homedir(), Imperative.DEBUG_FILE_NAME);
                 }
 
-                imperativeLogger.fatal(require("util").inspect(error));
-                imperativeLogger.fatal("Diagnostic information:\n" +
-                    "Platform: '%s', Architecture: '%s', Process.argv: '%s'\n" +
-                    "Node versions: '%s'",
-                os.platform(), os.arch(), Censor.censorCLIArgs(process.argv).join(" "),
-                JSON.stringify(process.versions, null, 2)
-                );
+                // Command and plugin definitions may be unavailable. Keep the dump to runtime metadata;
+                // the caller receives the error itself, including any attached report.
+                imperativeLogger.fatal("CLI initialization failed.\n" +
+                    "Platform: '%s', Architecture: '%s'\nNode versions: '%s'",
+                os.platform(), os.arch(), JSON.stringify(process.versions, null, 2));
                 Logger.writeInMemoryMessages(debugFilePath);
-                if (error.report) {
-                    fs.writeFileSync(debugFilePath, error.report);
-                }
                 if (!(error instanceof ImperativeError)) {
                     const oldError = error;
                     error = new ImperativeError({  // eslint-disable-line no-ex-assign

@@ -52,7 +52,26 @@ describe("zos-jobs view spool-file-by-id handler", () => {
         expect(GetJobs.getJob).toHaveBeenCalledTimes(1);
         expect(GetJobs.getSpoolContentById).toHaveBeenCalledTimes(1);
         expect(GetJobs.getSpoolContentById).toHaveBeenCalledWith(jobSession, GetJobsData.SAMPLE_COMPLETE_JOB.jobname,
-            GetJobsData.SAMPLE_COMPLETE_JOB.jobid, "2", undefined);
+            GetJobsData.SAMPLE_COMPLETE_JOB.jobid, "2", undefined, { maxBufferedResponseBytes: undefined, maxDecompressedResponseBytes: undefined });
+    });
+
+    it("should pass --max-response-bytes as both the buffered and decompressed response limits", async () => {
+        GetJobs.getJob = jest.fn(async (_session, _jobid) => {
+            return GetJobsData.SAMPLE_COMPLETE_JOB;
+        });
+        GetJobs.getSpoolContentById = jest.fn(async (_session, _jobname, _jobid, _spoolId) => {
+            return fs.readFileSync(TEST_RESOURCES_DIR + "/spool/example_spool_content.txt").toString();
+        });
+        const handler = new SpoolFileByIdHandler.default();
+        const params = cloneDeep(DEFAULT_PARAMETERS);
+        params.arguments.jobid = "j12345";
+        params.arguments.spoolfileid = "2";
+        params.arguments.maxResponseBytes = 1000000000;
+        await handler.process(params);
+        const jobSession = handler["mSession"];
+        expect(GetJobs.getSpoolContentById).toHaveBeenCalledWith(jobSession, GetJobsData.SAMPLE_COMPLETE_JOB.jobname,
+            GetJobsData.SAMPLE_COMPLETE_JOB.jobid, "2", undefined,
+            { maxBufferedResponseBytes: 1000000000, maxDecompressedResponseBytes: 1000000000 });
     });
 
     it("should be able to get the content of a spool file with encoding", async () => {
@@ -72,7 +91,29 @@ describe("zos-jobs view spool-file-by-id handler", () => {
         expect(GetJobs.getJob).toHaveBeenCalledTimes(1);
         expect(GetJobs.getSpoolContentById).toHaveBeenCalledTimes(1);
         expect(GetJobs.getSpoolContentById).toHaveBeenCalledWith(jobSession, GetJobsData.SAMPLE_COMPLETE_JOB.jobname,
-            GetJobsData.SAMPLE_COMPLETE_JOB.jobid, "2", "IBM-037");
+            GetJobsData.SAMPLE_COMPLETE_JOB.jobid, "2", "IBM-037", { maxBufferedResponseBytes: undefined, maxDecompressedResponseBytes: undefined });
+    });
+
+    it("should print spool content as plain text", async () => {
+        const spoolContent = "LINE\u001b]0;title\u0007 ONE\r\n\tLINE\u0000 TWO\u001b[1A\u001b[2K\n";
+        GetJobs.getJob = jest.fn(async (_session, _jobid) => {
+            return GetJobsData.SAMPLE_COMPLETE_JOB;
+        });
+        GetJobs.getSpoolContentById = jest.fn(async (_session, _jobname, _jobid, _spoolId) => {
+            return spoolContent;
+        });
+        const handler = new SpoolFileByIdHandler.default();
+        const params = cloneDeep(DEFAULT_PARAMETERS);
+        params.arguments.jobid = "j12345";
+        params.arguments.spoolfileid = "2";
+        params.response.console.log = jest.fn();
+        params.response.data.setObj = jest.fn();
+        params.response.data.setMessage = jest.fn();
+        await handler.process(params);
+        expect(params.response.console.log).toHaveBeenCalledTimes(1);
+        expect((params.response.console.log as jest.Mock).mock.calls[0][0].toString()).toBe("LINE ONE\r\n\tLINE TWO\n");
+        // The JSON response keeps the content as received
+        expect(params.response.data.setObj).toHaveBeenCalledWith(spoolContent);
     });
 
     it("should not transform an error thrown from get jobs getJob API", async () => {
@@ -117,7 +158,7 @@ describe("zos-jobs view spool-file-by-id handler", () => {
         expect(GetJobs.getJob).toHaveBeenCalledTimes(1);
         expect(GetJobs.getSpoolContentById).toHaveBeenCalledTimes(1);
         expect(GetJobs.getSpoolContentById).toHaveBeenCalledWith(jobSession, GetJobsData.SAMPLE_COMPLETE_JOB.jobname,
-            GetJobsData.SAMPLE_COMPLETE_JOB.jobid, "2", undefined);
+            GetJobsData.SAMPLE_COMPLETE_JOB.jobid, "2", undefined, { maxBufferedResponseBytes: undefined, maxDecompressedResponseBytes: undefined });
         expect(error).toBeDefined();
         expect(error instanceof ImperativeError).toBe(true);
         expect(error.message).toMatchSnapshot();

@@ -9,7 +9,7 @@
 *
 */
 
-import { Censor, IHandlerParameters, ImperativeError, ITaskWithStatus, TaskProgress, TaskStage } from "@zowe/imperative";
+import { Censor, IHandlerParameters, ImperativeError, ITaskWithStatus, TaskProgress, TaskStage, TextUtils } from "@zowe/imperative";
 import * as  fs from "fs";
 import { ISubmitParms, SubmitJobs, IJob, ISpoolFile, ZosJobsMessages } from "@zowe/zos-jobs-for-zowe-sdk";
 import { IDownloadOptions, Get } from "@zowe/zos-files-for-zowe-sdk";
@@ -170,12 +170,14 @@ export default class SharedSubmitHandler extends ZosmfBaseHandler {
                 for (const spoolFile of spoolFilesResponse) {
                     if (spoolFile.procName != null && spoolFile.procName.length > 0) {
                         this.console.log("Spool file: %s (ID #%d, Step: %s, ProcStep: %s)",
-                            spoolFile.ddName, spoolFile.id, spoolFile.stepName, spoolFile.procName);
+                            TextUtils.stripControlCharacters(spoolFile.ddName), spoolFile.id,
+                            TextUtils.stripControlCharacters(spoolFile.stepName), TextUtils.stripControlCharacters(spoolFile.procName));
                     } else {
                         this.console.log("Spool file: %s (ID #%d, Step: %s)",
-                            spoolFile.ddName, spoolFile.id, spoolFile.stepName);
+                            TextUtils.stripControlCharacters(spoolFile.ddName), spoolFile.id,
+                            TextUtils.stripControlCharacters(spoolFile.stepName));
                     }
-                    this.console.log(spoolFile.data);
+                    this.console.log(TextUtils.stripControlCharacters(spoolFile.data));
                 }
 
                 // Set the API object to the correct

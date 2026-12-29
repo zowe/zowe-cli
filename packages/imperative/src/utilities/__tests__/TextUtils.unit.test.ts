@@ -160,4 +160,34 @@ describe("TextUtils", () => {
             expect(TextUtils.hasNonBlankValue("   some characters   ")).toBe(true);
         });
     });
+
+    describe("stripControlCharacters", () => {
+        it("should remove complete escape sequences without leaving parameter text behind", () => {
+            const text = "\u001b[1;31mred\u001b[0m \u001b[2J\u001b[10;1Hmoved \u001b]0;title\u0007titled \u009b2Kcleared";
+            expect(TextUtils.stripControlCharacters(text)).toBe("red moved titled cleared");
+        });
+
+        it("should remove every control character other than tabs, line breaks, and page breaks", () => {
+            const keptChars = [0x09, 0x0a, 0x0b, 0x0c, 0x0d];
+            const controlChars: string[] = [];
+            for (let code = 0; code <= 0x9f; code++) {
+                const isRemoved = code < 0x20 ? !keptChars.includes(code) : code >= 0x7f;
+                if (isRemoved) {
+                    controlChars.push(String.fromCharCode(code));
+                }
+            }
+            expect(TextUtils.stripControlCharacters(controlChars.join("x"))).toBe("x".repeat(controlChars.length - 1));
+        });
+
+        it("should keep printable text, tabs, line breaks, and page breaks", () => {
+            const text = "Col1\tCol2\r\nLine 2 with ünïcödé, 日本語, and 🙂 ~!@#$%^&*()[]{};:'\",.<>/?\\|`\n" +
+                "PAGE ONE\fPAGE TWO\u000bPAGE THREE\n";
+            expect(TextUtils.stripControlCharacters(text)).toBe(text);
+        });
+
+        it("should return null and undefined unchanged", () => {
+            expect(TextUtils.stripControlCharacters(null)).toBeNull();
+            expect(TextUtils.stripControlCharacters(undefined)).toBeUndefined();
+        });
+    });
 });

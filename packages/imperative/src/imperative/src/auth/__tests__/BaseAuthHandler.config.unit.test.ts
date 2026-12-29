@@ -17,7 +17,7 @@ import * as lodash from "lodash";
 import { IHandlerParameters } from "../../../../cmd";
 import { SessConstants } from "../../../../rest";
 import { ImperativeConfig } from "../../../../utilities";
-import { Config } from "../../../../config";
+import { Config, TrustedConfigManager } from "../../../../config";
 import { IConfigSecure } from "../../../../config/src/doc/IConfigSecure";
 import FakeAuthHandler from "./__data__/FakeAuthHandler";
 import { CredentialManagerFactory } from "../../../../security";
@@ -47,6 +47,7 @@ describe("BaseAuthHandler config", () => {
     });
 
     beforeEach(() => {
+        jest.spyOn(TrustedConfigManager, "list").mockReturnValue([path.join(__dirname, "__resources__"), process.cwd()]);
         jest.spyOn(fs, 'realpathSync').mockImplementation((path: any) => path);
         (fs.realpathSync as any).native = jest.fn().mockImplementation((path: any) => path);
         jest.spyOn(EventUtils, "validateAppName").mockImplementation(jest.fn());
@@ -478,6 +479,7 @@ describe("BaseAuthHandler config", () => {
 
         beforeEach(async () => {
             jest.restoreAllMocks();
+            jest.spyOn(TrustedConfigManager, "list").mockReturnValue([path.dirname(configPath)]);
             jest.spyOn(Config, "search").mockReturnValue(configPath);
             jest.spyOn(fs, "existsSync").mockReturnValueOnce(false).mockReturnValueOnce(true).mockReturnValue(false);
             fakeConfig = await Config.load(MY_APP, { vault: fakeVault });

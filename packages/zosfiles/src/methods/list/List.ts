@@ -172,7 +172,7 @@ export class List {
         };
     }
     /**
-     * Retrieve all members from a data set name
+     * Retrieve all data sets from a data set name
      *
      * @param {AbstractSession}  session      - z/OS MF connection info
      * @param {string}           dataSetName  - contains the data set name

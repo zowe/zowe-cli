@@ -14,6 +14,7 @@ import * as path from "path";
 import * as JSONC from "comment-json";
 import { ConfigSecure } from "../src/api";
 import { Config } from "../src/Config";
+import { TrustedConfigManager } from "../src/TrustedConfigManager";
 import { ConfigConstants } from "../src/ConfigConstants";
 import { IConfig } from "../src/doc/IConfig";
 import { IConfigLayer } from "../src/doc/IConfigLayer";
@@ -59,6 +60,7 @@ const mergeConfig: IConfig = {
 
 describe("Config API tests", () => {
     beforeEach(() => {
+        jest.spyOn(TrustedConfigManager, "list").mockReturnValue([path.join(__dirname, "__resources__")]);
         jest.spyOn(Config, "search").mockReturnValue(__dirname + "/__resources__/project.config.user.json");
         jest.spyOn(fs, "existsSync").mockReturnValueOnce(true).mockReturnValue(false);
         jest.spyOn(ConfigSecure.prototype, "load").mockResolvedValue(undefined);
@@ -415,6 +417,7 @@ describe("Config API tests", () => {
             const filePathAppUserConfig = path.join(__dirname, "__resources__", "my_app.config.user.json");
             beforeEach(() => {
                 jest.restoreAllMocks();
+                jest.spyOn(TrustedConfigManager, "list").mockReturnValue([path.dirname(filePathProjectConfig)]);
                 jest.spyOn(Config, "search").mockReturnValueOnce(filePathProjectUserConfig)
                     .mockReturnValueOnce(filePathProjectConfig);
                 jest.spyOn(path, "join").mockReturnValueOnce(filePathAppUserConfig)
@@ -514,6 +517,7 @@ describe("Config API tests", () => {
             const filePathAppConfig = path.join(__dirname, "__resources__", "my_app.config.json");
             beforeEach(() => {
                 jest.restoreAllMocks();
+                jest.spyOn(TrustedConfigManager, "list").mockReturnValue([path.dirname(filePathProjectConfig)]);
                 jest.spyOn(Config, "search")
                     .mockReturnValueOnce(filePathProjectUserConfig)
                     .mockReturnValueOnce(filePathProjectConfig);

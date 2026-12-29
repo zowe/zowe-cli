@@ -11,6 +11,8 @@
 
 import * as fs from "fs";
 import * as nodeJsPath from "path";
+import { Readable } from "stream";
+import { pipeline } from "stream/promises";
 import * as tar from "tar";
 import { spawnSync, StdioOptions } from "child_process";
 
@@ -214,30 +216,25 @@ export default class EnableDaemonHandler implements ICommandHandler {
      * @returns A void promise to synchronize this operation.
      */
     private async unzipTgz(tgzFile: string, toDir: string, fileToExtract: string): Promise<void> {
-        return new Promise<void>((resolve, reject) => {
-            fs.createReadStream(tgzFile)
-                .on('error', function(err: any) {
-                    reject(new ImperativeError({
-                        msg: err
-                    }));
-                })
-                .pipe(new tar.Parser())
-                .on('entry', function(entry: any) {
-                    if (entry.type == "File" && (entry.path as string).includes(fileToExtract)) {
-                        const sysInfo: ISystemInfo = ProcessUtils.getBasicSystemInfo();
-                        let fileCreateOpts: any = {};
-                        if (sysInfo.platform == "linux" || sysInfo.platform == "darwin") {
-                            // restrict the executable to the owner only (rwx------), in octal
-                            fileCreateOpts = { mode: 0o700 };
-                        }
-                        // do not include any path structure from the tgz, just the exe name
-                        entry.pipe(fs.createWriteStream(nodeJsPath.resolve(toDir, nodeJsPath.basename(entry.path)), fileCreateOpts));
+        try {
+            for await (const entry of tar.entries(fs.createReadStream(tgzFile))) {
+                if (entry.type == "File" && entry.path.includes(fileToExtract)) {
+                    const sysInfo: ISystemInfo = ProcessUtils.getBasicSystemInfo();
+                    let fileCreateOpts: any = {};
+                    if (sysInfo.platform == "linux" || sysInfo.platform == "darwin") {
+                        // restrict the executable to the owner only (rwx------), in octal
+                        fileCreateOpts = { mode: 0o700 };
                     }
-                })
-                .on("end", () => {
-                    resolve();
-                });
-        });
+                    // do not include any path structure from the tgz, just the exe name
+                    await pipeline(
+                        Readable.from(entry.body),
+                        fs.createWriteStream(nodeJsPath.resolve(toDir, nodeJsPath.basename(entry.path)), fileCreateOpts)
+                    );
+                }
+            }
+        } catch (err) {
+            throw new ImperativeError({ msg: err instanceof Error ? err.message : String(err) });
+        }
     }
 
     /**
