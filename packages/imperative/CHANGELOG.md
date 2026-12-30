@@ -2,7 +2,7 @@
 
 All notable changes to the Imperative package will be documented in this file.
 
-## Recent Changes
+## `8.46.1`
 
 - BugFix: Updated the `sanitize-html` dependency for technical currency. [#3056](https://github.com/zowe/zowe-cli/pull/3056)
 
