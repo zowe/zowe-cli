@@ -10,6 +10,7 @@
 */
 
 import * as JSONC from "comment-json";
+import { Censor } from "../../../../../censor";
 import { ICommandHandler, IHandlerParameters } from "../../../../../cmd";
 import { ConfigSchema } from "../../../../../config";
 import { ConfigUtils } from "../../../../../config/src/ConfigUtils";
@@ -35,6 +36,19 @@ export default class SetHandler implements ICommandHandler {
         let secure = params.arguments.secure;
         if (secure == null) {
             secure = config.api.secure.secureFields().includes(params.arguments.property);
+        }
+
+        // Refuse to store a sensitive property (e.g. password) in plain text unless the user explicitly opts out.
+        // If no credential manager is enabled, secure storage is unavailable, so plain text is the only option.
+        if (!secure && params.arguments.secure !== false && !config.api.secure.loadFailed) {
+            const propName = params.arguments.property.split(".").pop();
+            if (Censor.isSecureValue(propName) || Censor.isSpecialValue(params.arguments.property)) {
+                throw new ImperativeError({
+                    msg: `The property '${params.arguments.property}' is sensitive and would be stored in plain text.`,
+                    additionalDetails: "Use the --secure option to store it securely, " +
+                        "or the --no-secure option to store it in plain text anyway."
+                });
+            }
         }
 
         // Setup the credential vault API for the config
