@@ -30,6 +30,14 @@ import { ConfigUtils } from "../../../../../config";
 import { IExtendersJsonOpts } from "../../../../../config/src/doc/IExtenderOpts";
 import { INpmRegistryInfo } from "../../doc/INpmRegistryInfo";
 
+export class PluginPostInstallError extends ImperativeError {
+    public constructor(public readonly pluginName: string, cause: unknown) {
+        super(ImperativeError.newImpErrorFromExistingError(cause,
+            `The plug-in '${pluginName}' was installed, but the plug-in's post-install action failed.`
+        ).mDetails);
+    }
+}
+
 // Helper function to update extenders.json object during plugin install.
 // Returns true if the object was updated, and false otherwise
 export const updateExtendersJson = (
@@ -236,6 +244,9 @@ export async function install(
         iConsole.info("Plugin '" + packageName + "' successfully installed.");
         return packageName;
     } catch (e) {
+        if (e instanceof PluginPostInstallError) {
+            throw e;
+        }
         throw ImperativeError.newImpErrorFromExistingError(e);
     }
 }
@@ -276,10 +287,7 @@ async function callPluginPostInstall(
         const lifeCycleInstance = new lifeCycleClass();
         await lifeCycleInstance.postInstall();
     } catch (err) {
-        throw ImperativeError.newImpErrorFromExistingError(err,
-            `The plug-in '${pluginPackageNm}' was installed, but ` +
-            `the plug-in's post-install action failed.`
-        );
+        throw new PluginPostInstallError(pluginPackageNm, err);
     }
 }
 
