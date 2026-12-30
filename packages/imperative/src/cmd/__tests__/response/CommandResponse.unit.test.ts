@@ -17,7 +17,7 @@ import { ImperativeError } from "../../../error";
 import { inspect } from "util";
 import { TestLogger } from "../../../../__tests__/src/TestLogger";
 import { IO } from "../../../io";
-import { OUTPUT_FORMAT } from "../..";
+import { OUTPUT_FORMAT, STRIP_CONTROL_CHARACTERS } from "../..";
 import { CliUtils, IDaemonResponse, TextUtils } from "../../../utilities";
 
 const beforeForceColor = process.env.FORCE_COLOR;
@@ -127,6 +127,90 @@ describe("Command Response", () => {
         delete process.env.FORCE_COLOR;
         delete process.env.CI;
         jest.restoreAllMocks();
+    });
+
+    describe("stripping control characters", () => {
+        const malicious = "ok\u001b]0;pwned\u0007\u001b[2J\u009b31m\u0000line\ttab\r\n";
+        const stripped = TextUtils.stripControlCharacters(malicious);
+        const setTty = (stream: NodeJS.WriteStream, value: boolean | undefined) =>
+            Object.defineProperty(stream, "isTTY", { value, configurable: true });
+
+        afterEach(() => {
+            setTty(process.stdout, undefined);
+            setTty(process.stderr, undefined);
+        });
+
+        it("should strip control characters from flagged console.log and console.error output on a TTY", () => {
+            setTty(process.stdout, true);
+            setTty(process.stderr, true);
+            const outSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            const errSpy = jest.spyOn(process.stderr, "write").mockImplementation(() => true);
+            const response = new CommandResponse({ responseFormat: "default" });
+            response.console.log(malicious, STRIP_CONTROL_CHARACTERS);
+            response.console.error(malicious, STRIP_CONTROL_CHARACTERS);
+            expect(stripped).not.toBe(malicious);
+            expect(outSpy).toHaveBeenCalledWith(stripped + "\n");
+            expect(errSpy).toHaveBeenCalledWith(stripped + "\n");
+        });
+
+        it("should not treat the flag as a format value", () => {
+            setTty(process.stdout, true);
+            const outSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            const response = new CommandResponse({ responseFormat: "default" });
+            response.console.log("a %s", malicious, STRIP_CONTROL_CHARACTERS);
+            expect(outSpy).toHaveBeenCalledWith(TextUtils.stripControlCharacters("a " + malicious) + "\n");
+        });
+
+        it("should not treat a boolean true as the flag", () => {
+            setTty(process.stdout, true);
+            const outSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            const response = new CommandResponse({ responseFormat: "default" });
+            response.console.log(malicious + "Enabled: %s", true);
+            expect(outSpy).toHaveBeenCalledWith(malicious + "Enabled: true\n");
+        });
+
+        it("should not strip output that is not flagged", () => {
+            setTty(process.stdout, true);
+            setTty(process.stderr, true);
+            const outSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            const errSpy = jest.spyOn(process.stderr, "write").mockImplementation(() => true);
+            const response = new CommandResponse({ responseFormat: "default" });
+            response.console.log(malicious);
+            response.console.error(malicious);
+            expect(outSpy).toHaveBeenCalledWith(malicious + "\n");
+            expect(errSpy).toHaveBeenCalledWith(malicious + "\n");
+        });
+
+        it("should strip only the stream that is a TTY", () => {
+            setTty(process.stdout, true);
+            setTty(process.stderr, false);
+            const outSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            const errSpy = jest.spyOn(process.stderr, "write").mockImplementation(() => true);
+            const response = new CommandResponse({ responseFormat: "default" });
+            response.console.log(malicious, STRIP_CONTROL_CHARACTERS);
+            response.console.error(malicious, STRIP_CONTROL_CHARACTERS);
+            expect(outSpy).toHaveBeenCalledWith(stripped + "\n");
+            expect(errSpy).toHaveBeenCalledWith(malicious + "\n");
+        });
+
+        it("should keep buffered output unchanged for the JSON response", () => {
+            setTty(process.stdout, true);
+            setTty(process.stderr, true);
+            const response = new CommandResponse({ silent: true, responseFormat: "default" });
+            response.console.log(malicious, STRIP_CONTROL_CHARACTERS);
+            response.console.error(malicious, STRIP_CONTROL_CHARACTERS);
+            const json = response.buildJsonResponse();
+            expect(json.stdout.toString()).toBe(malicious + "\n");
+            expect(json.stderr.toString()).toBe(malicious + "\n");
+        });
+
+        it("should not strip flagged output when it is not a TTY", () => {
+            setTty(process.stdout, false);
+            const outSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            const response = new CommandResponse({ responseFormat: "default" });
+            response.console.log(malicious, STRIP_CONTROL_CHARACTERS);
+            expect(outSpy).toHaveBeenCalledWith(malicious + "\n");
+        });
     });
 
     it("If we create a progress bar, an interval should be set to update the bar. " +

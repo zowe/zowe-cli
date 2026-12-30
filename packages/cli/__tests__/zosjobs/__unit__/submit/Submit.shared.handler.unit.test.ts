@@ -11,7 +11,7 @@
 
 jest.mock("@zowe/zos-jobs-for-zowe-sdk");
 import { MonitorJobs, SubmitJobs, ISubmitJobUSSParms, ISubmitJobParms } from "@zowe/zos-jobs-for-zowe-sdk";
-import { IHandlerParameters, ImperativeError, IO } from "@zowe/imperative";
+import { IHandlerParameters, ImperativeError, IO, STRIP_CONTROL_CHARACTERS } from "@zowe/imperative";
 import * as SubmitDefinition from "../../../../src/zosjobs/submit/Submit.definition";
 import { UNIT_TEST_ZOSMF_PROF_OPTS } from "../../../../../../__tests__/__src__/TestConstants";
 import { mockHandlerParameters } from "@zowe/cli-test-utils";
@@ -359,7 +359,7 @@ describe("submit shared handler", () => {
             expect(dataSetSpecified).toBe(theDataSet);
         });
 
-        it("should print spool file details and content as plain text", async () => {
+        it("should flag spool file details and content for control character removal", async () => {
             const handlerReq = require("../../../../src/zosjobs/submit/Submit.shared.handler");
             const handler = new handlerReq.default();
             const spoolFiles = [{
@@ -391,10 +391,11 @@ describe("submit shared handler", () => {
 
             expect(params.response.console.log).toHaveBeenCalledTimes(4);
             expect(params.response.console.log).toHaveBeenNthCalledWith(1, "Spool file: %s (ID #%d, Step: %s, ProcStep: %s)",
-                "JESMSGLG", 2, "JES2", "PROC1");
-            expect(params.response.console.log).toHaveBeenNthCalledWith(2, "LINE ONE\r\n\tLINE TWO\n");
-            expect(params.response.console.log).toHaveBeenNthCalledWith(3, "Spool file: %s (ID #%d, Step: %s)", "SYSPRINT", 3, "STEP1");
-            expect(params.response.console.log).toHaveBeenNthCalledWith(4, "OUTPUT TEXT");
+                spoolFiles[0].ddName, 2, spoolFiles[0].stepName, spoolFiles[0].procName, STRIP_CONTROL_CHARACTERS);
+            expect(params.response.console.log).toHaveBeenNthCalledWith(2, spoolFiles[0].data, STRIP_CONTROL_CHARACTERS);
+            expect(params.response.console.log).toHaveBeenNthCalledWith(3, "Spool file: %s (ID #%d, Step: %s)",
+                spoolFiles[1].ddName, 3, spoolFiles[1].stepName, STRIP_CONTROL_CHARACTERS);
+            expect(params.response.console.log).toHaveBeenNthCalledWith(4, spoolFiles[1].data, STRIP_CONTROL_CHARACTERS);
             // The JSON response keeps the content as received
             expect(params.response.data.setObj).toHaveBeenCalledWith(spoolFiles);
         });

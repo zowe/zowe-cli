@@ -10,7 +10,7 @@
 */
 
 jest.mock("@zowe/zos-jobs-for-zowe-sdk");
-import { IHandlerParameters, ImperativeError } from "@zowe/imperative";
+import { IHandlerParameters, ImperativeError, STRIP_CONTROL_CHARACTERS } from "@zowe/imperative";
 import { GetJobs } from "@zowe/zos-jobs-for-zowe-sdk";
 import { GetJobsData } from "../../../__resources__/GetJobsData";
 import { SpoolFilesByJobidDefinition } from "../../../../../src/zosjobs/list/spool-files-by-jobid/SpoolFilesByJobid.definition";
@@ -94,7 +94,7 @@ describe("zos-jobs view spool-file-by-id handler", () => {
             GetJobsData.SAMPLE_COMPLETE_JOB.jobid, "2", "IBM-037", { maxBufferedResponseBytes: undefined, maxDecompressedResponseBytes: undefined });
     });
 
-    it("should print spool content as plain text", async () => {
+    it("should flag spool content for control character removal", async () => {
         const spoolContent = "LINE\u001b]0;title\u0007 ONE\r\n\tLINE\u0000 TWO\u001b[1A\u001b[2K\n";
         GetJobs.getJob = jest.fn(async (_session, _jobid) => {
             return GetJobsData.SAMPLE_COMPLETE_JOB;
@@ -111,7 +111,9 @@ describe("zos-jobs view spool-file-by-id handler", () => {
         params.response.data.setMessage = jest.fn();
         await handler.process(params);
         expect(params.response.console.log).toHaveBeenCalledTimes(1);
-        expect((params.response.console.log as jest.Mock).mock.calls[0][0].toString()).toBe("LINE ONE\r\n\tLINE TWO\n");
+        const logArgs = (params.response.console.log as jest.Mock).mock.calls[0];
+        expect(logArgs[0].toString()).toBe(spoolContent);
+        expect(logArgs[1]).toBe(STRIP_CONTROL_CHARACTERS);
         // The JSON response keeps the content as received
         expect(params.response.data.setObj).toHaveBeenCalledWith(spoolContent);
     });

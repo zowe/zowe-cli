@@ -1535,7 +1535,20 @@ describe("Command Processor", () => {
             TextUtils.chalk.level = originalChalkLevel;
         });
 
-        const invokeRealHandler = (handlerArgs: Record<string, boolean>): Promise<ICommandResponse> => {
+        // Run the handler with stderr as a terminal, and capture the text written to it
+        const invokeRealHandler = async (handlerArgs: Record<string, boolean>):
+            Promise<ICommandResponse & { stderrText: string }> => {
+            const setTty = (value: boolean | undefined) => Object.defineProperty(process.stderr, "isTTY", { value, configurable: true });
+            const written: string[] = [];
+            jest.spyOn(process.stdout, "write").mockImplementation(() => true);
+            jest.spyOn(process.stderr, "write").mockImplementation((data: any) => {
+                // Ignore the logger's own timestamped output, which is not part of the command response
+                if (!/^\[\d{4}\/\d{2}\/\d{2} /.test(data.toString())) {
+                    written.push(data.toString());
+                }
+                return true;
+            });
+            setTty(true);
             const processor: CommandProcessor = new CommandProcessor({
                 envVariablePrefix: ENV_VAR_PREFIX,
                 fullDefinition: SAMPLE_COMPLEX_COMMAND,
@@ -1545,16 +1558,22 @@ describe("Command Processor", () => {
                 commandLine: "",
                 promptPhrase: "dummydummy"
             });
-            return processor.invoke({
-                arguments: { _: ["check", "for", "banana"], $0: "", valid: true, ...handlerArgs },
-                responseFormat: "json",
-                silent: true
-            });
+            try {
+                const commandResponse = await processor.invoke({
+                    arguments: { _: ["check", "for", "banana"], $0: "", valid: true, ...handlerArgs },
+                    responseFormat: "default",
+                    silent: false
+                });
+                return { ...commandResponse, stderrText: written.join("") };
+            } finally {
+                setTty(undefined);
+                jest.restoreAllMocks();
+            }
         };
 
         it("should print imperative error details as plain text", async () => {
             const commandResponse = await invokeRealHandler({ throwImpWithControlChars: true });
-            const stderrText = (commandResponse.stderr as Buffer).toString();
+            const { stderrText } = commandResponse;
             expect(stderrText).not.toMatch(CONTROL_CHARACTERS);
             expect(stderrText).not.toContain("[31m");
             expect(stderrText).toContain("Handler threw an imperative error!");
@@ -1575,7 +1594,7 @@ describe("Command Processor", () => {
 
         it("should print a text response from the service as plain text with tabs, line breaks, and page breaks", async () => {
             const commandResponse = await invokeRealHandler({ throwImpStringCauseWithControlChars: true });
-            const stderrText = (commandResponse.stderr as Buffer).toString();
+            const { stderrText } = commandResponse;
             expect(stderrText).not.toMatch(CONTROL_CHARACTERS);
             expect(stderrText).toContain("Response From Service");
             expect(stderrText).toContain("causeErrors are just\f contained\r\n in a\tstring");
@@ -1586,7 +1605,7 @@ describe("Command Processor", () => {
             ["a rejection with a message", { rejectWithControlChars: true }, "Rejected with a message"]
         ])("should print %s as plain text", async (_desc, handlerArgs, expectedText) => {
             const commandResponse = await invokeRealHandler(handlerArgs);
-            const stderrText = (commandResponse.stderr as Buffer).toString();
+            const { stderrText } = commandResponse;
             expect(commandResponse.success).toBe(false);
             expect(stderrText).not.toMatch(CONTROL_CHARACTERS);
             expect(stderrText).toContain(expectedText);
