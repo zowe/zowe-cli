@@ -72,7 +72,7 @@ jobs:
         ZOWEX_REF: bf84126f0c8368d184a8cbef983823445adcba9b # native-v1.2.7
 
     - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ matrix.node-version }}
         check-latest: true
@@ -149,7 +149,7 @@ jobs:
 
     - name: Upload Results to Codecov
       if: ${{ always() && steps.build.outcome == 'success' }}
-      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
       with:
         env_vars: OS,NODE
         token: ${{ secrets.CODECOV_TOKEN }}
@@ -196,7 +196,7 @@ jobs:
 
     steps:
     - name: Use Node.js LTS
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 'lts/*'
 
@@ -237,7 +237,7 @@ jobs:
 
     # Use Node 20. Currently the latest.
     - name: Use Node.js 20
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: '20'
 
@@ -254,7 +254,7 @@ jobs:
     - name: Build Source
       run: npm run build
 
-    - uses: zowe-actions/octorelease@66d058b34b5148fba14601b9f425d035ebc9c59f # v1
+    - uses: zowe-actions/octorelease@d6947f6031065766534aa9044433651a9142280d # v1
       env:
         GIT_COMMITTER_NAME: ${{ secrets.ZOWE_ROBOT_USER }}
         GIT_COMMITTER_EMAIL: ${{ secrets.ZOWE_ROBOT_EMAIL }}
